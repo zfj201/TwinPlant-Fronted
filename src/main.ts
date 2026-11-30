@@ -1,5 +1,3 @@
-import { createApp } from 'vue'
-import { createPinia } from 'pinia'
 import 'ant-design-vue/dist/reset.css'
 import './styles/global.less'
 

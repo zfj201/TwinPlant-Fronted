@@ -1,6 +1,3 @@
-import { acceptHMRUpdate, defineStore } from "pinia";
-import { ref } from "vue";
-
 export type ConnectionStatus =
   | "idle"
   | "connecting"

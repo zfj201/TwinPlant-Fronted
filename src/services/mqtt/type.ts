@@ -160,13 +160,13 @@ export interface FanSetRpmReq extends CtrlReqBase {
   value: number; // 范围见 FAN_RPM
 }
 
-export interface IncubatorResetReq extends CtrlReqBase {
-  deviceId: "incubator-01";
-  key: "reset";
-  value: null;
-}
+// export interface IncubatorResetReq extends CtrlReqBase {
+//   deviceId: "incubator-01";
+//   key: "reset";
+//   value: null;
+// }
 
-export type CtrlReqMsg = FanSetRpmReq | IncubatorResetReq;
+export type CtrlReqMsg = FanSetRpmReq ;
 
 // ==================== 工具函数 ====================
 
