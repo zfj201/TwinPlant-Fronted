@@ -2,7 +2,7 @@
   <div class="debug-info">
     <div class="main">
       <PacketToolbar />
-      <PacketTable />
+      <PacketTable :rows="packets.rows" />
     </div>
     <PacketDetail />
   </div>
@@ -12,6 +12,9 @@
 import PacketToolbar from './components/PacketToolbar.vue'
 import PacketTable from './components/PacketTable.vue'
 import PacketDetail from './components/PacketDetail.vue'
+import { usePacketsStore } from '@/stores/packets'
+
+const packets = usePacketsStore()
 </script>
 
 <style scoped lang="less">
