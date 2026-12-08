@@ -64,6 +64,15 @@ const decoder = new TextDecoder()
 const lastSeq = new Map<string, number>()
 
 // 浏览器重连后调用：断线期间 seq 照样在涨，不清空会被全部算成丢包
+// 详情面板的“必填字段 N / M”，和建行校验用同一张表。
+// type 未知或 raw 不是对象（解析失败的行）时返回 null
+export function checkRequired(row: PacketRow): { present: number; total: number } | null {
+  const fields = REQUIRED_FIELDS[row.type]
+  const raw = row.raw
+  if (!fields || !isJson(raw)) return null
+  return { present: fields.filter((f) => f in raw).length, total: fields.length }
+}
+
 export function resetSeq(): void {
   lastSeq.clear()
 }

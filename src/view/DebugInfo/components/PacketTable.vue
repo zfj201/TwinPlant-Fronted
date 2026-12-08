@@ -6,6 +6,8 @@
         :data-source="pageRows"
         size="small"
         :row-key="rowKey"
+        :row-class-name="rowClass"
+        :custom-row="customRow"
         :pagination="false"
         :scroll="{ x: 880, y: 1 }"
       >
@@ -63,6 +65,7 @@ import type { PacketRow } from '@/services/mqtt/utils/packets'
 import { formatTime } from '@/utils/format'
 
 const props = defineProps<{ rows: readonly PacketRow[] }>()
+const selected = defineModel<PacketRow | null>('selected', { required: true })
 
 // 需要自己渲染的列用 key，在 bodyCell 里按 key 分支；原样显示的列用 dataIndex
 const columns: TableColumnsType = [
@@ -97,6 +100,20 @@ function rowKey(row: PacketRow): number {
     keys.set(row, key)
   }
   return key
+}
+
+// 行是冻结对象，不会被包成 Proxy，直接比较引用
+function rowClass(row: PacketRow): string {
+  return row === selected.value ? 'selected' : ''
+}
+
+// 再点一次已选中的行取消选中
+function customRow(row: PacketRow) {
+  return {
+    onClick: () => {
+      selected.value = row === selected.value ? null : row
+    },
+  }
 }
 
 const QUALITY_COLOR = { good: 'success', uncertain: 'warning', bad: 'error' } as const
@@ -162,6 +179,16 @@ function qualityTag(record: Record<string, any>): { text: string; color: string 
       > td {
         vertical-align: middle;
       }
+    }
+
+    :deep(.ant-table-row) {
+      cursor: pointer;
+    }
+
+    // 选中行的底色，悬停时也保持
+    :deep(.ant-table-row.selected > td),
+    :deep(.ant-table-row.selected:hover > td) {
+      background: #e6f4ff;
     }
   }
 

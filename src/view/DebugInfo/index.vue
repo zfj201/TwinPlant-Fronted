@@ -2,9 +2,9 @@
   <div class="debug-info">
     <div class="main">
       <PacketToolbar />
-      <PacketTable :rows="packets.rows" />
+      <PacketTable v-model:selected="selected" :rows="packets.rows" />
     </div>
-    <PacketDetail />
+    <PacketDetail :row="selected" />
   </div>
 </template>
 
@@ -13,8 +13,13 @@ import PacketToolbar from './components/PacketToolbar.vue'
 import PacketTable from './components/PacketTable.vue'
 import PacketDetail from './components/PacketDetail.vue'
 import { usePacketsStore } from '@/stores/packets'
+import type { PacketRow } from '@/services/mqtt/utils/packets'
 
 const packets = usePacketsStore()
+
+// Table 写入、Detail 读取。存行对象本身：每秒刷新后仍是同一条报文，
+// 行被挤出缓冲区后详情也还能看
+const selected = shallowRef<PacketRow | null>(null)
 </script>
 
 <style scoped lang="less">
