@@ -80,8 +80,9 @@ const columns: TableColumnsType = [
   { title: 'payload', key: 'payload', width: '22%', ellipsis: true },
 ]
 
-const current = ref(1)
-const pageSize = ref(20)
+// 页码由调试页持有：要用它判断是否冻结，改筛选条件时要回到第 1 页
+const current = defineModel<number>('current', { required: true })
+const pageSize = defineModel<number>('pageSize', { required: true })
 
 // 只把当前页交给 a-table，每次只渲染 pageSize 行
 const pageRows = computed(() => {
@@ -167,7 +168,9 @@ function qualityTag(record: Record<string, any>): { text: string; color: string 
       min-height: 0;
       max-height: none !important;
 
-      table {
+      // 只在空状态时拉满，让占位内容居中。有数据时不拉，
+      // 否则筛选后只剩几行时，每行会被撑得很高
+      table:has(.ant-table-placeholder) {
         height: 100%;
       }
     }
