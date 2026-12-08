@@ -1,6 +1,7 @@
 import mqtt, { type MqttClient, type ISubscriptionGrant } from "mqtt";
 import { MQTT_CONFIG, MQTT_SUBSCRIPTIONS } from "./config";
 import { useConnectionStore } from "@/stores/connection";
+import { resetSeq } from "./utils/packets";
 
 const { protocol, host, port, path, ...connectOptions } = MQTT_CONFIG;
 const BROKER_URL = `${protocol}://${host}:${port}${path}`;
@@ -62,6 +63,8 @@ function createClient(): MqttClient {
 function onConnect(mqttClient: MqttClient) {
   console.log("[MQTT] connected");
   useConnectionStore().setStatus("connected");
+  // 断线期间设备的 seq 照样在涨，先清空再订阅，重连后的第一条不算丢包
+  resetSeq();
   mqttClient.subscribe(MQTT_SUBSCRIPTIONS, { qos: 0 }, onSubscribed);
 }
 

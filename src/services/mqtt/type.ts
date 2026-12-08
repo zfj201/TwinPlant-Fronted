@@ -20,6 +20,7 @@ export const DeviceId = {
   HV: "hv-01",
   INCUBATOR: "incubator-01",
   TILT: "tilt-01",
+  CLIMATE: "climate-01",
 } as const;
 
 export type DeviceId = (typeof DeviceId)[keyof typeof DeviceId];
@@ -57,6 +58,11 @@ export interface TiltValue {
   q: [number, number, number, number]; // 芯片坐标系四元数 [w, x, y, z]
   roll: number; // 度
   pitch: number; // 度
+}
+
+export interface ClimateValue {
+  temperature: number; // ℃，1 位小数
+  humidity: number; // %RH，1 位小数
 }
 
 // ==================== 上行消息（esp32上报的数据） ====================
@@ -124,13 +130,19 @@ export interface TiltDataMsg extends DeviceDataBase {
   value: TiltValue;
 }
 
+export interface ClimateDataMsg extends DeviceDataBase {
+  deviceId: "climate-01";
+  value: ClimateValue;
+}
+
 // switch (msg.deviceId) 之后，msg.value 会自动收窄成对应设备的类型
 export type DeviceDataMsg =
   | TankDataMsg
   | FanDataMsg
   | HvDataMsg
   | IncubatorDataMsg
-  | TiltDataMsg;
+  | TiltDataMsg
+  | ClimateDataMsg;
 
 export interface CtrlAckMsg extends MsgBase {
   type: "ctrl_ack";
