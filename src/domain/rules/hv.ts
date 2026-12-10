@@ -1,4 +1,5 @@
 import type { HvValue } from '@/services/mqtt/type'
+import { isNum, isObj } from './common'
 import type { DeviceRule } from './types'
 
 // 距离 m，越近越危险，没有滞回。≤1.2 告警，≤2.5 预警
@@ -19,6 +20,8 @@ export const hvRule: DeviceRule<HvValue> = {
     alarmLamp: 'RED_BLINK',
     binding: { root: 'DEV_HVCage', lamp: 'LAMP_HVCage' },
   },
+
+  isValue: (v): v is HvValue => isObj(v) && isNum(v.distance),
 
   evaluate: (v) => {
     if (v.distance <= T.alarm) return 'alarm'

@@ -1,4 +1,5 @@
 import type { IncubatorValue } from '@/services/mqtt/type'
+import { isBool, isObj } from './common'
 import type { DeviceRule } from './types'
 
 // 复位（收到 reset 或触摸 10 s 后）由固件把 touched 置回 false，前端跟着值走即可
@@ -16,6 +17,8 @@ export const incubatorRule: DeviceRule<IncubatorValue> = {
     alarmLamp: 'RED',
     binding: { root: 'DEV_Incubator', lamp: 'LAMP_Incubator' },
   },
+
+  isValue: (v): v is IncubatorValue => isObj(v) && isBool(v.touched),
 
   evaluate: (v) => (v.touched ? 'alarm' : 'normal'),
 

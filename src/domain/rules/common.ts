@@ -22,6 +22,12 @@ export const OFFLINE_RULE: RuleLine = {
   text: `心跳 > ${OFFLINE_TIMEOUT_MS / 1000} s，保留最后值`,
 }
 
+// isValue 用的类型检查。数字要求是有限值，NaN、Infinity 不算
+export const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+export const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+export const isBool = (v: unknown): v is boolean => typeof v === 'boolean'
+
 const LEVEL_RANK: Record<AlarmLevel, number> = { normal: 0, warn: 1, alarm: 2 }
 
 // 越高越危险的一级阈值

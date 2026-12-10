@@ -46,6 +46,11 @@ function ruleOf(reading: DeviceReading): DeviceRule<DeviceReading['value']> {
   return DEVICE_RULES[reading.deviceId]
 }
 
+// value 的结构是否符合这台设备的定义，buildRow 校验 data 消息时调用
+export function isDeviceValue(id: DeviceId, value: unknown): boolean {
+  return DEVICE_RULES[id].isValue(value)
+}
+
 export function evaluate(reading: DeviceReading, prev: AlarmLevel): AlarmLevel {
   return ruleOf(reading).evaluate(reading.value, prev)
 }

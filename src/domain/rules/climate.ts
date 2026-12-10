@@ -1,4 +1,5 @@
 import type { ClimateValue } from '@/services/mqtt/type'
+import { isNum, isObj } from './common'
 import type { DeviceRule } from './types'
 
 // 契约里没有这台设备：温湿度没有 3D 模型，也没有告警，只在页面上展示
@@ -16,6 +17,8 @@ export const climateRule: DeviceRule<ClimateValue> = {
     alarmLamp: null,
     binding: null,
   },
+
+  isValue: (v): v is ClimateValue => isObj(v) && isNum(v.temperature) && isNum(v.humidity),
 
   evaluate: () => 'normal',
 

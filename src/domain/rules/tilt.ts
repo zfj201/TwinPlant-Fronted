@@ -1,5 +1,5 @@
 import type { TiltValue } from '@/services/mqtt/type'
-import { rising } from './common'
+import { isNum, isObj, rising } from './common'
 import type { DeviceRule } from './types'
 
 // 倾角 °，由 roll / pitch 合成。≥15 告警，≤13 恢复；≥10 预警，≤8 恢复
@@ -41,6 +41,15 @@ export const tiltRule: DeviceRule<TiltValue> = {
     alarmLamp: 'RED_BLINK',
     binding: { root: 'DEV_Tilt', lamp: 'LAMP_Tilt' },
   },
+
+  // q 是 [w, x, y, z] 四个数
+  isValue: (v): v is TiltValue =>
+    isObj(v) &&
+    Array.isArray(v.q) &&
+    v.q.length === 4 &&
+    v.q.every(isNum) &&
+    isNum(v.roll) &&
+    isNum(v.pitch),
 
   evaluate: (v, prev) =>
     rising(tiltDeg(v.roll, v.pitch), prev, [

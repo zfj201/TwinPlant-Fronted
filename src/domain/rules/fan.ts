@@ -1,4 +1,5 @@
 import { FAN_RPM, type FanValue } from '@/services/mqtt/type'
+import { isBool, isNum, isObj } from './common'
 import type { DeviceRule } from './types'
 
 // 契约写的是 "stalled || offline → RED"，和全局 offline 的灰灯冲突。
@@ -14,6 +15,9 @@ export const fanRule: DeviceRule<FanValue> = {
     alarmLamp: 'RED',
     binding: { root: 'DEV_Fan', lamp: 'LAMP_Fan' },
   },
+
+  isValue: (v): v is FanValue =>
+    isObj(v) && isNum(v.rpm) && isNum(v.targetRpm) && isBool(v.stalled),
 
   evaluate: (v) => (v.stalled ? 'alarm' : 'normal'),
 

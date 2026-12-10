@@ -7,6 +7,7 @@ import {
   topicDevCtrlAck,
   topicDevCtrlReq,
 } from '../config'
+import { isDeviceValue } from '@/domain/rules'
 
 export interface PacketRow {
   at: number                    // 浏览器收到或发出的时间，ms。渲染时再格式化
@@ -205,6 +206,8 @@ function validate(msg: Json, rule: TopicRule | null, topicId: string): string | 
   if (rule.type === 'data') {
     if (!pick(msg.quality, QUALITIES)) return `quality 取值无效：${String(msg.quality)}`
     if (!pick(msg.src, SRCS)) return `src 取值无效：${String(msg.src)}`
+    // 前面已确认 topicId 是已知设备，这里再判一次是为了收窄类型
+    if (isDeviceId(topicId) && !isDeviceValue(topicId, msg.value)) return 'value 格式不对'
   }
   return null
 }

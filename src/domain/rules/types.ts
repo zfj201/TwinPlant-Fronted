@@ -41,6 +41,9 @@ export interface DeviceInfo {
 // 每个设备文件导出一个 DeviceRule，V 是这台设备的 value 类型
 export interface DeviceRule<V> {
   info: DeviceInfo
+  // value 的结构是否正确。buildRow 校验时调用，不通过的消息不会交给 devices store。
+  // 只检查字段和类型，不检查取值范围
+  isValue(value: unknown): value is V
   // 由最新值和上一次的级别算出新级别。要传上一次的级别是为了滞回
   evaluate(value: V, prev: AlarmLevel): AlarmLevel
   // 设备列表右侧的主读数
