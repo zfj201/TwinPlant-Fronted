@@ -12,11 +12,15 @@ export const useConnectionStore = defineStore("connection", () => {
   const lastError = ref("");
   // 到 broker 的往返时间，ms。还没测量或未连接时为 null
   const rttMs = ref<number | null>(null);
+  // 最近一次连上 broker 的时间，ms。这之前浏览器收不到消息，离线超时最早从这里开始算。
+  // 断开时不清空：未连接时离线检查直接跳过，读不到它
+  const connectedAt = ref<number | null>(null);
 
   function setStatus(next: ConnectionStatus) {
     status.value = next;
     if (next === "connected") {
       lastError.value = "";
+      connectedAt.value = Date.now();
     } else {
       rttMs.value = null;
     }
@@ -30,6 +34,6 @@ export const useConnectionStore = defineStore("connection", () => {
     rttMs.value = ms;
   }
 
-  return { status, lastError, rttMs, setStatus, setError, setRtt };
+  return { status, lastError, rttMs, connectedAt, setStatus, setError, setRtt };
 });
 
