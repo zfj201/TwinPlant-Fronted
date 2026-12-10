@@ -1,5 +1,5 @@
 import type { TankValue } from '@/services/mqtt/type'
-import { rising } from './common'
+import { isNum, isObj, rising } from './common'
 import type { DeviceRule } from './types'
 
 // 水位 %，越高越危险。≥80 告警，降到 ≤75 才恢复；≥70 预警
@@ -21,6 +21,8 @@ export const tankRule: DeviceRule<TankValue> = {
     alarmLamp: 'RED',
     binding: { root: 'DEV_Tank', lamp: 'LAMP_Tank' },
   },
+
+  isValue: (v): v is TankValue => isObj(v) && isNum(v.level),
 
   evaluate: (v, prev) =>
     rising(v.level, prev, [
