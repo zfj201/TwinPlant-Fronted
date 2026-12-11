@@ -24,10 +24,13 @@ export function registerMqttHandlers() {
       if (row.invalidReason !== null) return;
 
       switch (row.type) {
-        case "data":
+        case "data": {
+          const msg = row.raw as DeviceDataMsg;
           // 时间用浏览器收到的 row.at
-          deviceStore.applyData(row.raw as DeviceDataMsg, row.at);
+          deviceStore.applyData(msg, row.at);
+          if (!row.retain) gatewayStore.markGatewayActive(msg.gatewayId, row.at);
           break;
+        }
         case "status": {
           const msg = row.raw as GwStatusMsg;
           gatewayStore.applyStatus(msg, row.at);

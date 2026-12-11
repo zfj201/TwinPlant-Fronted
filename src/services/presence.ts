@@ -14,15 +14,16 @@ const CHECK_MS = 1000
 
 let timer: ReturnType<typeof setInterval> | null = null
 
-// 网关是否已心跳超时。取 lastHeartbeat 与 statusAt 中更晚的那个，
-// 避免网关离线后重新发 status: online 时，被旧的 lastHeartbeat 误判超时
+// 网关是否已超时。取 lastHeartbeat / statusAt / lastSeen 中更晚的那个：
+// 1. 避免网关重连刚发 status: online 时被旧的 lastHeartbeat 误判超时
+// 2. 偶发丢心跳但设备 data 仍在持续到达时，避免出现“网关离线、设备在线”的矛盾状态
 function isGatewayTimedOut(
   g: Readonly<GatewayState>,
   connectedAt: number | null,
   now: number,
 ): boolean {
   if (!g.online) return false
-  const lastAlive = Math.max(g.lastHeartbeat ?? 0, g.statusAt ?? 0)
+  const lastAlive = Math.max(g.lastHeartbeat ?? 0, g.statusAt ?? 0, g.lastSeen ?? 0)
   if (lastAlive === 0) return false
   const base = Math.max(lastAlive, connectedAt ?? 0)
   return now - base > OFFLINE_TIMEOUT_MS
