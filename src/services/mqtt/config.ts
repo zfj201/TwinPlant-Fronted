@@ -1,16 +1,17 @@
 export const MQTT_CONFIG = {
-  // 公共 EMQX Broker
-  host: "broker.emqx.io",
+  // 自建 Mosquitto Broker（可通过 .env.local 中的 VITE_MQTT_* 覆盖）
+  host: (import.meta.env.VITE_MQTT_HOST as string | undefined) || "82.157.194.233",
 
   // MQTT TCP 端口 1883 不能直接给浏览器使用
   // 这里使用 WebSocket 监听端口
-  port: 8083,
-  path: "/mqtt",
+  port: Number(import.meta.env.VITE_MQTT_PORT || 8083),
+  path: (import.meta.env.VITE_MQTT_PATH as string | undefined) || "/mqtt",
 
-  username: "",
-  password: "",
+  // 账号密码放在 git 忽略的 .env.local 中，避免明文提交到仓库
+  username: (import.meta.env.VITE_MQTT_USERNAME as string | undefined) ?? "",
+  password: (import.meta.env.VITE_MQTT_PASSWORD as string | undefined) ?? "",
 
-  protocol: "ws" as const,
+  protocol: ((import.meta.env.VITE_MQTT_PROTOCOL as string | undefined) || "ws") as "ws" | "wss",
 
   // MQTT Keep Alive
   keepalive: 5,
