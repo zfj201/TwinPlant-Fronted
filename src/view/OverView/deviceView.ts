@@ -2,9 +2,21 @@ import {
   LAMP_STATES,
   lampOf,
   summaryOf,
+  tiltDeg,
   type AlarmLevel,
+  type DeviceInfo,
   type DeviceReading,
 } from '@/domain/rules'
+import type {
+  ClimateValue,
+  DeviceId,
+  FanValue,
+  HvValue,
+  IncubatorValue,
+  Quality,
+  TankValue,
+  TiltValue,
+} from '@/services/mqtt/type'
 import type { DeviceState } from '@/stores/devices'
 import type { PlantEvent } from '@/stores/events'
 
@@ -17,6 +29,17 @@ export interface DeviceStatusMeta {
   blink: boolean
 }
 
+export interface MetricCardItem {
+  key: string
+  label: string
+  valueText: string
+  unit: string
+  percent: number | null
+  derived?: boolean
+  alert?: boolean
+  extras?: { label: string; value: string; danger?: boolean }[]
+}
+
 export interface EventView {
   tag: string
   tagColor: string
@@ -27,6 +50,12 @@ const LEVEL_TEXT: Record<AlarmLevel, string> = {
   normal: '正常',
   warn: '预警',
   alarm: '告警',
+}
+
+const QUALITY_META: Record<Quality, { text: string; color: string }> = {
+  good: { text: 'good', color: 'success' },
+  uncertain: { text: 'uncertain', color: 'warning' },
+  bad: { text: 'bad', color: 'error' },
 }
 
 // 把 "潮汐柱 · 水位" 拆成主名和副名，方便列表分行排版
@@ -59,6 +88,16 @@ export function summaryTextOf(state: Readonly<DeviceState>): string {
   return summaryOf({ deviceId: state.id, value: state.value } as DeviceReading)
 }
 
+export function qualityMetaOf(quality: Quality | null): { text: string; color: string } | null {
+  return quality ? QUALITY_META[quality] : null
+}
+
+// 上报频率格式化
+export function formatRate(rateHz: number | 'event'): string {
+  if (rateHz === 'event') return '事件触发'
+  return `${rateHz} Hz`
+}
+
 // 网关运行时长（秒）转紧凑文本
 export function formatUptime(uptimeS: number): string {
   const s = Math.max(0, Math.floor(uptimeS))
@@ -72,11 +111,133 @@ export function formatUptime(uptimeS: number): string {
   return `${sec}s`
 }
 
+function toPercent(value: number, min?: number, max?: number): number | null {
+  if (min === undefined || max === undefined || max <= min) return null
+  const ratio = ((value - min) / (max - min)) * 100
+  return Math.round(Math.min(100, Math.max(0, ratio)))
+}
+
+// 把设备最新值整理成详情页“实时指标”卡片数据
+export function metricItemsOf(state: Readonly<DeviceState>, info: DeviceInfo): MetricCardItem[] {
+  const v = state.value
+  if (v === null) {
+    return info.metrics.map((m) => ({
+      key: m.key,
+      label: m.label,
+      valueText: '—',
+      unit: '',
+      percent: null,
+      derived: m.derived,
+    }))
+  }
+
+  switch (state.id as DeviceId) {
+    case 'tank-01': {
+      const m = info.metrics[0]!
+      const { level } = v as TankValue
+      return [
+        {
+          key: m.key,
+          label: m.label,
+          valueText: level.toFixed(1),
+          unit: m.unit,
+          percent: toPercent(level, m.min, m.max),
+        },
+      ]
+    }
+    case 'fan-01': {
+      const m = info.metrics[0]!
+      const { rpm, targetRpm, stalled } = v as FanValue
+      return [
+        {
+          key: m.key,
+          label: m.label,
+          valueText: String(rpm),
+          unit: m.unit,
+          percent: toPercent(rpm, m.min, m.max),
+          alert: stalled,
+          extras: [
+            { label: '目标转速', value: `${targetRpm} rpm` },
+            { label: '运行状态', value: stalled ? '堵转告警' : '运转正常', danger: stalled },
+          ],
+        },
+      ]
+    }
+    case 'hv-01': {
+      const m = info.metrics[0]!
+      const { distance } = v as HvValue
+      return [
+        {
+          key: m.key,
+          label: m.label,
+          valueText: distance.toFixed(2),
+          unit: m.unit,
+          percent: null,
+        },
+      ]
+    }
+    case 'incubator-01': {
+      const m = info.metrics[0]!
+      const { touched } = v as IncubatorValue
+      return [
+        {
+          key: m.key,
+          label: m.label,
+          valueText: touched ? '已触摸' : '未触摸',
+          unit: '',
+          percent: null,
+          alert: touched,
+        },
+      ]
+    }
+    case 'tilt-01': {
+      const m = info.metrics[0]!
+      const { roll, pitch } = v as TiltValue
+      const deg = tiltDeg(roll, pitch)
+      return [
+        {
+          key: m.key,
+          label: m.label,
+          valueText: deg.toFixed(1),
+          unit: m.unit,
+          percent: null,
+          derived: m.derived,
+          extras: [
+            { label: 'Roll', value: `${roll.toFixed(1)}°` },
+            { label: 'Pitch', value: `${pitch.toFixed(1)}°` },
+          ],
+        },
+      ]
+    }
+    case 'climate-01': {
+      const { temperature, humidity } = v as ClimateValue
+      const tempMetric = info.metrics[0]!
+      const humMetric = info.metrics[1]!
+      return [
+        {
+          key: tempMetric.key,
+          label: tempMetric.label,
+          valueText: temperature.toFixed(1),
+          unit: tempMetric.unit,
+          percent: null,
+        },
+        {
+          key: humMetric.key,
+          label: humMetric.label,
+          valueText: humidity.toFixed(1),
+          unit: humMetric.unit,
+          percent: toPercent(humidity, humMetric.min, humMetric.max),
+        },
+      ]
+    }
+  }
+}
+
 // 事件对象转标签与说明文案
 export function formatEvent(ev: PlantEvent): EventView {
   if (ev.kind === 'device') {
     if (ev.type === 'online') {
-      return { tag: '上线', tagColor: 'success', detail: '设备恢复上报' }
+      return { tag: '上线', tagColor: 'success', detail: '设备上线' }
     }
     if (ev.type === 'offline') {
       return {
