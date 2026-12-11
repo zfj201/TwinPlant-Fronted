@@ -1,6 +1,7 @@
 import { getMqttClient } from "./connection";
 import { buildRow } from "./utils/packets";
 import type { DeviceDataMsg, GwHeartbeatMsg, GwStatusMsg } from "./type";
+import { offlineDevicesOfGateways } from "@/services/presence";
 import { usePacketsStore } from "@/stores/packets";
 import { useDevicesStore } from "@/stores/devices";
 import { useGatewaysStore } from "@/stores/gateways";
@@ -27,9 +28,14 @@ export function registerMqttHandlers() {
           // 时间用浏览器收到的 row.at
           deviceStore.applyData(row.raw as DeviceDataMsg, row.at);
           break;
-        case "status":
-          gatewayStore.applyStatus(row.raw as GwStatusMsg, row.at);
+        case "status": {
+          const msg = row.raw as GwStatusMsg;
+          gatewayStore.applyStatus(msg, row.at);
+          if (msg.value === "offline") {
+            offlineDevicesOfGateways([msg.gatewayId], row.at);
+          }
           break;
+        }
         case "heartbeat":
           gatewayStore.applyHeartbeat(row.raw as GwHeartbeatMsg, row.at);
           break;
