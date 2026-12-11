@@ -32,7 +32,7 @@ function check(now: number) {
   for (const s of Object.values(devices.devices)) {
     if (isTimedOut(s, connection.connectedAt, now)) ids.push(s.id)
   }
-  if (ids.length > 0) devices.markOffline(ids, now)
+  if (ids.length > 0) devices.markOffline(ids, now, 'timeout')
 }
 
 // 由 main.ts 调用，重复调用不会多出定时器

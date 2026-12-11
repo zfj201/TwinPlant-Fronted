@@ -1,8 +1,9 @@
 import { getMqttClient } from "./connection";
 import { buildRow } from "./utils/packets";
-import type { DeviceDataMsg } from "./type";
+import type { DeviceDataMsg, GwHeartbeatMsg, GwStatusMsg } from "./type";
 import { usePacketsStore } from "@/stores/packets";
 import { useDevicesStore } from "@/stores/devices";
+import { useGatewaysStore } from "@/stores/gateways";
 
 export function registerMqttHandlers() {
   const client = getMqttClient();
@@ -10,6 +11,7 @@ export function registerMqttHandlers() {
   if (!client) return;
   const packetStore = usePacketsStore();
   const deviceStore = useDevicesStore();
+  const gatewayStore = useGatewaysStore();
 
   // 每秒约 36 条，这里不打日志，报文到调试页看
   client.on("message", (topic, payload, packet) => {
@@ -25,7 +27,12 @@ export function registerMqttHandlers() {
           // 时间用浏览器收到的 row.at
           deviceStore.applyData(row.raw as DeviceDataMsg, row.at);
           break;
-        // TODO：status / heartbeat 交给 gateways store
+        case "status":
+          gatewayStore.applyStatus(row.raw as GwStatusMsg, row.at);
+          break;
+        case "heartbeat":
+          gatewayStore.applyHeartbeat(row.raw as GwHeartbeatMsg, row.at);
+          break;
       }
     } catch (error) {
       // buildRow 本身不抛异常。这里兜的是 store 和以后分发代码的异常，不让它传进 mqtt.js 内部
