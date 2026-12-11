@@ -1,6 +1,6 @@
 # TwinPlant-Fronted
 
-TwinPlant 智能设备数字孪生平台的 Web 前端，技术栈为 Vue 3、TypeScript、Ant Design Vue、Vue Router、Pinia 和 MQTT.js，后续接入 Three.js。
+TwinPlant 智能设备数字孪生平台的 Web 前端，技术栈为 Vue 3、TypeScript、Ant Design Vue、Vue Router、Pinia、MQTT.js 和 Three.js。
 
 配套的嵌入式仓库：[TwinPlant-Embedded](https://github.com/zfj201/TwinPlant-Embedded)（固件、协议文档、系统架构）。
 
@@ -64,18 +64,19 @@ TwinPlant 是一个"嵌入式实时控制 + 3D 数字孪生"平台，面向学�
 
 ## 当前进度
 
-- [x] 项目骨架：Vite、Vue 3、TypeScript、Ant Design Vue、Vue Router（hash 模式）
-- [x] 引入 `mqtt`，`src/services/mqtt.ts` 只导出库，还没有连接逻辑
-- [x] 主布局：顶部 Header 加下方 `RouterView`，整页高度 100% 且不滚动，滚动由各页面自己处理
-- [x] Header 导航：实时孪生、链路调试、历史趋势、告警中心、规则配置、设备运维
-- [x] 实时孪生页布局：左侧设备列表 180px、右侧设备详情 250px、中间 3D 区域加链路脉搏，内容为空
-- [x] 链路调试页布局：工具栏、报文表格（含分页）、右侧报文详情 250px，表格暂无数据
-- [x] 历史趋势、告警中心、规则配置、设备运维：页面已建，内容为空
-- [ ] Header 的 EMQX 状态和延迟目前是写死的，待接入 MQTT
-- [ ] MQTT 连接、订阅和重连（依赖协议 V1）
-- [ ] Three.js 场景，放在 `src/three/`
-- [ ] 设备列表、设备详情、链路调试接入真实数据
-- [ ] 远程控制和控制应答
+- [x] 项目骨架：Vite、Vue 3、TypeScript、Ant Design Vue、Vue Router（hash 模式）、Pinia、Three.js
+- [x] 主布局与导航：顶部 Header（已接入 EMQX 连接状态与 RTT 延迟）+ 6 个一级路由页面
+- [x] MQTT 通信与协议 V1 校验：完成连接、自动重连、订阅、上行报文解析、必填字段与设备 `value` 格式校验
+- [x] 状态管理（`stores/`）：完成 `connection`、`packets`、`devices`（250 ms 节流与告警/在线/离线分组）、`gateways`、`events`（每目标最近 100 条状态变更）、`selectID`
+- [x] 设备规则与在线检测：`domain/rules/` 完成 6 台设备的告警/滞回/摘要与灯态规则；`presence.ts` 完成网关与设备超时判定、网关离线联动设备下线、设备数据同步网关活跃态
+- [x] 链路调试页（`/debug`）：报文表格（分页、筛选、暂停冻结、JSON 导出）与右侧报文详情（概要、链路段、展开 `value`、JSON 高亮、校验清单）
+- [x] 实时孪生页（`/overview`）基础展示：Three.js 场景模型加载、左侧设备分组列表与底部网关状态弹窗、右侧设备详情（实时值、阈值规则、数据源、状态事件时间线）
+- [x] 历史趋势、告警中心、规则配置、设备运维：页面占位已建（二期功能）
+- [ ] 3D 设备驱动与交互联动：`LampController`、`DeviceRegistry`、各设备驱动（水位、风扇、高压笼、培养舱、倾角平台）及 3D 点击选中联动
+- [ ] 倾角平台 300 ms 告警去抖
+- [ ] 远程控制闭环：`ctrl_req` 下发、`requestId` pending 匹配与超时处理、`ctrl_ack` 往返延迟、设备详情控制操作（风扇调速等）
+- [ ] 实时孪生页底部链路脉搏（`LinkPulse`）接入
+- [ ] 稳定性验证（连续运行 24 小时内存监测与 Wi-Fi 断线重连验收）
 
 ## 页面与路由
 
@@ -94,13 +95,16 @@ TwinPlant 是一个"嵌入式实时控制 + 3D 数字孪生"平台，面向学�
 
 ```
 src/
-├── router/        路由表
+├── assets/        静态资源（3D 模型 twinplant_factory.glb、场景契约 scene-contract.json）
+├── domain/        设备静态信息、告警/滞回规则与值校验（domain/rules/）
 ├── layouts/       主布局（index.vue）和 Header（components/MainHeader.vue）
-├── view/          一级页面，每个页面是 index.vue 加 components/
-├── services/      MQTT 客户端与消息处理
-├── three/         Three.js 场景和 3D 资源（待接入）
-├── stores/        设备与连接状态（待接入）
-└── styles/        全局样式
+├── router/        路由表
+├── services/      MQTT 客户端与报文分发（mqtt/）、在线超时检测（presence.ts）
+├── stores/        Pinia 状态（connection、devices、gateways、events、packets、selectID）
+├── styles/        全局样式
+├── three/         Three.js 渲染引擎、相机、环境灯光、场景加载与设备驱动（驱动待接入）
+├── utils/         通用工具函数（时间格式化等）
+└── view/          一级页面，每个页面是 index.vue 加 components/
 ```
 
 ## 开发
