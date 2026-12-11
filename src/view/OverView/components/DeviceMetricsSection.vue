@@ -1,23 +1,19 @@
 <template>
   <section class="section">
     <div class="section-title">
-      <span>实时指标</span>
-      <span v-if="!state.online && state.value !== null" class="frozen-hint">离线保留值</span>
+      <span class="title-text">实时值</span>
+      <span class="title-line" />
+      <span v-if="!state.online && state.value !== null" class="sub-hint">离线保留值</span>
     </div>
 
     <div class="metric-list">
-      <div
-        v-for="item in items"
-        :key="item.key"
-        class="metric-card"
-        :class="{ offline: !state.online, alert: state.online && item.alert }"
-      >
-        <div class="metric-head">
-          <span class="label">{{ item.label }}</span>
-          <span v-if="item.derived" class="derived-tag">前端计算</span>
+      <div v-for="item in items" :key="item.key" class="metric-block">
+        <div class="metric-label">
+          <span>{{ item.label }}</span>
+          <span v-if="item.derived" class="derived-hint">· 前端计算</span>
         </div>
 
-        <div class="metric-value mono" :class="valueClass(item)">
+        <div class="metric-value" :class="{ muted: !state.online || state.value === null }">
           <span>{{ item.valueText }}</span>
           <span v-if="item.unit" class="unit">{{ item.unit }}</span>
         </div>
@@ -27,12 +23,13 @@
         </div>
 
         <div v-if="item.extras?.length" class="extras">
-          <div v-for="extra in item.extras" :key="extra.label" class="extra-item">
+          <template v-for="(extra, idx) in item.extras" :key="extra.label">
+            <span v-if="idx > 0" class="sep">·</span>
             <span class="extra-label">{{ extra.label }}</span>
-            <span class="extra-value mono" :class="{ danger: state.online && extra.danger }">
+            <span class="extra-val mono" :class="{ danger: state.online && extra.danger }">
               {{ extra.value }}
             </span>
-          </div>
+          </template>
         </div>
       </div>
     </div>
@@ -42,7 +39,7 @@
 <script setup lang="ts">
 import type { DeviceInfo } from '@/domain/rules'
 import type { DeviceState } from '@/stores/devices'
-import { metricItemsOf, type MetricCardItem, type VisualTone } from '../deviceView'
+import { metricItemsOf, type VisualTone } from '../deviceView'
 
 const props = defineProps<{
   state: Readonly<DeviceState>
@@ -51,124 +48,100 @@ const props = defineProps<{
 }>()
 
 const items = computed(() => metricItemsOf(props.state, props.info))
-
-function valueClass(item: MetricCardItem): string {
-  if (props.state.value === null || !props.state.online) return 'muted'
-  if (item.alert || props.tone === 'alarm') return 'alarm'
-  if (props.tone === 'warn') return 'warn'
-  return ''
-}
 </script>
 
 <style scoped lang="less">
-@border: rgba(5, 5, 5, 0.06);
-@text: rgba(0, 0, 0, 0.88);
-@muted: rgba(0, 0, 0, 0.45);
-@mono: ui-monospace, 'Cascadia Mono', Consolas, SFMono-Regular, Menlo, monospace;
-
 .section {
-  padding: 12px 16px;
-  border-bottom: 1px solid @border;
+  padding: 16px 20px;
 }
 
 .section-title {
   display: flex;
+  gap: 8px;
   align-items: center;
-  justify-content: space-between;
-  min-height: 22px;
-  margin-bottom: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: @muted;
+  margin-bottom: 14px;
 
-  .frozen-hint {
-    font-size: 11px;
+  &::before {
+    flex: none;
+    width: 3px;
+    height: 13px;
+    content: '';
+    background: #1677ff;
+    border-radius: 2px;
+  }
+
+  .title-text {
+    flex: none;
+    font-size: 13px;
+    font-weight: 500;
+    color: #262626;
+  }
+
+  .title-line {
+    flex: 1;
+    height: 1px;
+    background: #f0f0f0;
+  }
+
+  .sub-hint {
+    flex: none;
+    font-size: 12px;
     font-weight: 400;
-    color: @muted;
+    color: var(--tp-muted);
   }
 }
 
 .metric-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 18px;
 }
 
-.metric-card {
-  padding: 10px 12px;
-  background: #fafafa;
-  border: 1px solid @border;
-  border-radius: 6px;
-
-  &.alert {
-    background: #fff2f0;
-    border-color: #ffccc7;
-  }
-
-  &.offline {
-    opacity: 0.82;
-  }
-}
-
-.metric-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.metric-label {
   font-size: 12px;
-  color: @muted;
-}
+  color: var(--tp-muted);
 
-.derived-tag {
-  padding: 0 5px;
-  font-size: 10px;
-  line-height: 16px;
-  color: @muted;
-  background: rgba(0, 0, 0, 0.04);
-  border-radius: 3px;
+  .derived-hint {
+    margin-left: 4px;
+  }
 }
 
 .metric-value {
   display: flex;
   gap: 4px;
   align-items: baseline;
-  margin-top: 4px;
-  font-size: 22px;
-  font-weight: 600;
+  margin-top: 6px;
+  font-size: 26px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
-  color: @text;
+  color: #1f2937;
 
   &.muted {
-    color: @muted;
-  }
-
-  &.alarm {
-    color: #cf1322;
-  }
-
-  &.warn {
-    color: #d48806;
+    color: var(--tp-muted);
   }
 
   .unit {
-    font-size: 12px;
+    font-size: 18px;
     font-weight: 400;
-    color: @muted;
+    color: #434343;
   }
 }
 
 .bar-track {
-  height: 5px;
-  margin-top: 8px;
+  height: 6px;
+  margin-top: 12px;
   overflow: hidden;
-  background: rgba(0, 0, 0, 0.06);
+  background: #f0f0f0;
   border-radius: 3px;
 }
 
 .bar-fill {
   height: 100%;
   border-radius: 3px;
-  transition: width 0.2s ease, background-color 0.2s ease;
+  transition:
+    width 0.2s ease,
+    background-color 0.2s ease;
 
   &.normal {
     background: #52c41a;
@@ -188,36 +161,25 @@ function valueClass(item: MetricCardItem): string {
 }
 
 .extras {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid @border;
-}
-
-.extra-item {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.extra-label {
-  font-size: 11px;
-  color: @muted;
-}
-
-.extra-value {
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 10px;
   font-size: 12px;
-  font-weight: 500;
-  color: @text;
+  color: var(--tp-muted);
 
-  &.danger {
-    color: #cf1322;
+  .extra-val {
+    color: var(--tp-text-body);
+
+    &.danger {
+      font-weight: 500;
+      color: #cf1322;
+    }
   }
 }
 
 .mono {
-  font-family: @mono;
+  font-family: var(--tp-mono);
 }
 </style>

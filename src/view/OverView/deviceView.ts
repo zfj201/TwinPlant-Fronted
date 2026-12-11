@@ -13,7 +13,6 @@ import type {
   FanValue,
   HvValue,
   IncubatorValue,
-  Quality,
   TankValue,
   TiltValue,
 } from '@/services/mqtt/type'
@@ -36,13 +35,11 @@ export interface MetricCardItem {
   unit: string
   percent: number | null
   derived?: boolean
-  alert?: boolean
   extras?: { label: string; value: string; danger?: boolean }[]
 }
 
 export interface EventView {
-  tag: string
-  tagColor: string
+  tagColor: 'success' | 'warning' | 'error' | 'default'
   detail: string
 }
 
@@ -50,19 +47,6 @@ const LEVEL_TEXT: Record<AlarmLevel, string> = {
   normal: '正常',
   warn: '预警',
   alarm: '告警',
-}
-
-const QUALITY_META: Record<Quality, { text: string; color: string }> = {
-  good: { text: 'good', color: 'success' },
-  uncertain: { text: 'uncertain', color: 'warning' },
-  bad: { text: 'bad', color: 'error' },
-}
-
-// 把 "潮汐柱 · 水位" 拆成主名和副名，方便列表分行排版
-export function splitDeviceName(name: string): { title: string; subtitle: string } {
-  const idx = name.indexOf(' · ')
-  if (idx === -1) return { title: name, subtitle: '' }
-  return { title: name.slice(0, idx), subtitle: name.slice(idx + 3) }
 }
 
 // 根据在线状态和告警级别算出灯色、是否闪烁与文案
@@ -86,10 +70,6 @@ export function statusMetaOf(state: Readonly<DeviceState>): DeviceStatusMeta {
 export function summaryTextOf(state: Readonly<DeviceState>): string {
   if (state.value === null) return '—'
   return summaryOf({ deviceId: state.id, value: state.value } as DeviceReading)
-}
-
-export function qualityMetaOf(quality: Quality | null): { text: string; color: string } | null {
-  return quality ? QUALITY_META[quality] : null
 }
 
 // 上报频率格式化
@@ -117,7 +97,7 @@ function toPercent(value: number, min?: number, max?: number): number | null {
   return Math.round(Math.min(100, Math.max(0, ratio)))
 }
 
-// 把设备最新值整理成详情页“实时指标”卡片数据
+// 把设备最新值整理成详情页“实时值”展示数据
 export function metricItemsOf(state: Readonly<DeviceState>, info: DeviceInfo): MetricCardItem[] {
   const v = state.value
   if (v === null) {
@@ -155,10 +135,9 @@ export function metricItemsOf(state: Readonly<DeviceState>, info: DeviceInfo): M
           valueText: String(rpm),
           unit: m.unit,
           percent: toPercent(rpm, m.min, m.max),
-          alert: stalled,
           extras: [
-            { label: '目标转速', value: `${targetRpm} rpm` },
-            { label: '运行状态', value: stalled ? '堵转告警' : '运转正常', danger: stalled },
+            { label: '目标', value: `${targetRpm} rpm` },
+            { label: '状态', value: stalled ? '堵转告警' : '运转正常', danger: stalled },
           ],
         },
       ]
@@ -186,7 +165,6 @@ export function metricItemsOf(state: Readonly<DeviceState>, info: DeviceInfo): M
           valueText: touched ? '已触摸' : '未触摸',
           unit: '',
           percent: null,
-          alert: touched,
         },
       ]
     }
@@ -233,35 +211,31 @@ export function metricItemsOf(state: Readonly<DeviceState>, info: DeviceInfo): M
   }
 }
 
-// 事件对象转标签与说明文案
+// 事件对象转时间线圆环颜色与一句说明文案
 export function formatEvent(ev: PlantEvent): EventView {
   if (ev.kind === 'device') {
     if (ev.type === 'online') {
-      return { tag: '上线', tagColor: 'success', detail: '设备上线' }
+      return { tagColor: 'success', detail: '设备上线' }
     }
     if (ev.type === 'offline') {
       return {
-        tag: '离线',
         tagColor: 'default',
-        detail: ev.reason === 'gateway' ? '所属网关离线' : '数据上报超时',
+        detail: ev.reason === 'gateway' ? '离线（所属网关离线）' : '离线（数据上报超时）',
       }
     }
     const tagColor =
       ev.to === 'alarm' ? 'error' : ev.to === 'warn' ? 'warning' : 'success'
-    const tag = ev.to === 'normal' ? '恢复' : LEVEL_TEXT[ev.to]
     return {
-      tag,
       tagColor,
       detail: `${LEVEL_TEXT[ev.from]} → ${LEVEL_TEXT[ev.to]}`,
     }
   }
 
   if (ev.type === 'online') {
-    return { tag: '上线', tagColor: 'success', detail: '网关在线' }
+    return { tagColor: 'success', detail: '网关上线' }
   }
   return {
-    tag: '离线',
     tagColor: 'default',
-    detail: ev.reason === 'status' ? '遗嘱/主动离线' : '心跳超时',
+    detail: ev.reason === 'status' ? '网关离线（遗嘱/主动）' : '网关离线（心跳超时）',
   }
 }

@@ -1,9 +1,6 @@
 <template>
   <footer class="gateway-bar">
-    <div class="bar-head">
-      <span class="title">网关</span>
-      <span class="count mono">{{ onlineCount }}/{{ gatewayList.length }}</span>
-    </div>
+    <div class="bar-head">网关 · {{ onlineCount }}/{{ gatewayList.length }}</div>
 
     <div v-if="gatewayList.length === 0" class="empty">等待网关上线…</div>
 
@@ -13,7 +10,7 @@
         :key="gw.id"
         placement="rightBottom"
         trigger="click"
-        :overlay-style="{ width: '260px' }"
+        :overlay-style="{ width: '272px' }"
       >
         <template #title>
           <div class="pop-title">
@@ -26,43 +23,29 @@
 
         <template #content>
           <div class="pop-body">
-            <dl class="kv">
-              <dt>最近心跳</dt>
-              <dd class="mono">{{ gw.lastHeartbeat ? formatClock(gw.lastHeartbeat) : '—' }}</dd>
-              <dt>最后更新</dt>
-              <dd class="mono">{{ lastUpdatedText(gw) }}</dd>
-              <dt>运行时长</dt>
-              <dd class="mono">{{ gw.heartbeat ? formatUptime(gw.heartbeat.uptimeS) : '—' }}</dd>
-              <dt>Wi-Fi RSSI</dt>
-              <dd class="mono">{{ gw.heartbeat ? `${gw.heartbeat.rssi} dBm` : '—' }}</dd>
-              <dt>剩余内存</dt>
-              <dd class="mono">
-                {{ gw.heartbeat ? `${(gw.heartbeat.freeHeap / 1024).toFixed(1)} KB` : '—' }}
-              </dd>
-              <dt>下挂节点</dt>
-              <dd class="nodes">
-                <template v-if="gw.heartbeat">
-                  <a-tag :color="nodeColor(gw.heartbeat.nodes.f407)" :bordered="false">
-                    F407 · {{ gw.heartbeat.nodes.f407 }}
-                  </a-tag>
-                  <a-tag :color="nodeColor(gw.heartbeat.nodes.f103)" :bordered="false">
-                    F103 · {{ gw.heartbeat.nodes.f103 }}
-                  </a-tag>
-                </template>
+            <div class="meta-lines">
+              <div><span class="label">最近心跳：</span><span class="mono">{{ gw.lastHeartbeat ? formatClock(gw.lastHeartbeat) : '—' }}</span></div>
+              <div><span class="label">最后更新：</span><span class="mono">{{ lastUpdatedText(gw) }}</span></div>
+              <div><span class="label">运行时长：</span><span class="mono">{{ gw.heartbeat ? formatUptime(gw.heartbeat.uptimeS) : '—' }}</span></div>
+              <div><span class="label">Wi-Fi RSSI：</span><span class="mono">{{ gw.heartbeat ? `${gw.heartbeat.rssi} dBm` : '—' }}</span></div>
+              <div><span class="label">剩余内存：</span><span class="mono">{{ gw.heartbeat ? `${(gw.heartbeat.freeHeap / 1024).toFixed(1)} KB` : '—' }}</span></div>
+              <div>
+                <span class="label">下挂节点：</span>
+                <span v-if="gw.heartbeat" class="mono">
+                  F407 {{ gw.heartbeat.nodes.f407 }} · F103 {{ gw.heartbeat.nodes.f103 }}
+                </span>
                 <span v-else class="muted">—</span>
-              </dd>
-            </dl>
+              </div>
+            </div>
 
             <div class="pop-events">
               <div class="pop-sub-title">最近事件</div>
               <div v-if="recentEvents(gw.id).length === 0" class="muted">暂无记录</div>
               <ul v-else class="event-list">
                 <li v-for="ev in recentEvents(gw.id)" :key="ev.id">
-                  <a-tag :color="formatEvent(ev).tagColor" :bordered="false">
-                    {{ formatEvent(ev).tag }}
-                  </a-tag>
-                  <span class="ev-detail">{{ formatEvent(ev).detail }}</span>
+                  <span class="ev-ring" :class="formatEvent(ev).tagColor" />
                   <span class="ev-time mono">{{ formatClock(ev.at) }}</span>
+                  <span class="ev-detail">{{ formatEvent(ev).detail }}</span>
                 </li>
               </ul>
             </div>
@@ -82,7 +65,6 @@
 </template>
 
 <script setup lang="ts">
-import type { NodeState } from '@/services/mqtt/type'
 import { useEventsStore } from '@/stores/events'
 import { useGatewaysStore, type GatewayState } from '@/stores/gateways'
 import { formatClock } from '@/utils/format'
@@ -99,76 +81,60 @@ function lastUpdatedText(gw: Readonly<GatewayState>): string {
   return ts > 0 ? formatClock(ts) : '—'
 }
 
-function nodeColor(state: NodeState): string {
-  if (state === 'online') return 'success'
-  if (state === 'mock') return 'blue'
-  return 'default'
-}
-
 function recentEvents(id: string) {
   return eventsStore.getEventsById(id).slice(0, 5)
 }
 </script>
 
 <style scoped lang="less">
-@border: rgba(5, 5, 5, 0.06);
-@text: rgba(0, 0, 0, 0.88);
-@muted: rgba(0, 0, 0, 0.45);
-@mono: ui-monospace, 'Cascadia Mono', Consolas, SFMono-Regular, Menlo, monospace;
-
 .gateway-bar {
   flex: none;
-  padding: 10px 12px;
-  background: #fafafa;
-  border-top: 1px solid @border;
+  padding: 10px 8px 12px;
+  background: #fff;
+  border-top: 1px solid var(--tp-border);
 
   .bar-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 6px;
+    padding: 0 10px 6px;
     font-size: 12px;
-    color: @muted;
-
-    .title {
-      font-weight: 600;
-    }
+    color: var(--tp-muted);
   }
 
   .empty {
+    padding: 0 10px;
     font-size: 12px;
-    color: @muted;
+    color: var(--tp-muted);
   }
 
   .gw-list {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    max-height: 92px;
+    gap: 2px;
+    max-height: 84px;
     overflow: auto;
   }
 
   .gw-item {
     display: flex;
-    gap: 6px;
+    gap: 8px;
     align-items: center;
     width: 100%;
-    padding: 4px 6px;
+    height: 32px;
+    padding: 0 10px;
     font-size: 12px;
-    color: @text;
+    color: var(--tp-text);
     text-align: left;
     cursor: pointer;
-    background: #fff;
-    border: 1px solid @border;
-    border-radius: 5px;
-    transition: border-color 0.15s;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    transition: background 0.15s ease;
 
     &:hover {
-      border-color: #91caff;
+      background: #f5f5f5;
     }
 
     &.offline {
-      color: @muted;
+      color: var(--tp-muted);
     }
   }
 
@@ -189,6 +155,7 @@ function recentEvents(id: string) {
 
   .gw-id {
     overflow: hidden;
+    font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -196,12 +163,12 @@ function recentEvents(id: string) {
   .gw-meta {
     flex: none;
     margin-left: auto;
-    font-size: 11px;
-    color: @muted;
+    font-size: 11.5px;
+    color: var(--tp-muted);
   }
 
   .mono {
-    font-family: @mono;
+    font-family: var(--tp-mono);
   }
 }
 
@@ -210,6 +177,7 @@ function recentEvents(id: string) {
   gap: 8px;
   align-items: center;
   justify-content: space-between;
+  font-size: 12.5px;
 
   :deep(.ant-tag) {
     margin: 0;
@@ -218,87 +186,86 @@ function recentEvents(id: string) {
 
 .pop-body {
   font-size: 12px;
+  color: #262626;
 
-  .kv {
-    display: grid;
-    grid-template-columns: 64px minmax(0, 1fr);
-    gap: 5px 8px;
-    margin: 0;
-
-    dt {
-      color: @muted;
-    }
-
-    dd {
-      margin: 0;
-    }
-  }
-
-  .nodes {
+  .meta-lines {
     display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
+    flex-direction: column;
+    gap: 5px;
+    line-height: 1.6;
 
-    :deep(.ant-tag) {
-      margin: 0;
-      font-size: 11px;
+    .label {
+      color: #8c8c8c;
     }
   }
 
   .pop-events {
     margin-top: 10px;
     padding-top: 8px;
-    border-top: 1px solid @border;
+    border-top: 1px solid #f0f0f0;
   }
 
   .pop-sub-title {
     margin-bottom: 6px;
-    font-weight: 600;
-    color: @muted;
+    font-size: 12px;
+    font-weight: 500;
+    color: #595959;
   }
 
   .event-list {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
     margin: 0;
     padding: 0;
     list-style: none;
 
     li {
       display: flex;
-      gap: 6px;
+      gap: 7px;
       align-items: center;
-
-      :deep(.ant-tag) {
-        flex: none;
-        margin: 0;
-        font-size: 11px;
-        line-height: 18px;
-      }
     }
 
-    .ev-detail {
-      overflow: hidden;
-      color: @text;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    .ev-ring {
+      flex: none;
+      width: 7px;
+      height: 7px;
+      background: #fff;
+      border: 2px solid #bfbfbf;
+      border-radius: 50%;
+
+      &.success {
+        border-color: #52c41a;
+      }
+
+      &.warning {
+        border-color: #faad14;
+      }
+
+      &.error {
+        border-color: #ff4d4f;
+      }
     }
 
     .ev-time {
       flex: none;
-      margin-left: auto;
-      font-size: 11px;
-      color: @muted;
+      color: #8c8c8c;
+    }
+
+    .ev-detail {
+      overflow: hidden;
+      color: #262626;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
 
   .muted {
-    color: @muted;
+    color: #8c8c8c;
   }
 
   .mono {
-    font-family: @mono;
+    font-family: ui-monospace, 'Cascadia Mono', Consolas, SFMono-Regular, Menlo, monospace;
   }
 }
 </style>

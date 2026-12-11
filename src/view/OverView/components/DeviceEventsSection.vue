@@ -1,20 +1,15 @@
 <template>
   <section class="section">
-    <div class="section-title">
-      <span>状态事件</span>
-      <span v-if="allEvents.length > 0" class="count mono">{{ allEvents.length }} 条</span>
-    </div>
+    <div class="section-title">事件</div>
 
     <div v-if="allEvents.length === 0" class="empty">暂无状态变更记录</div>
 
     <template v-else>
-      <ul class="event-list">
+      <ul class="timeline">
         <li v-for="item in visibleEvents" :key="item.id">
-          <a-tag class="ev-tag" :color="item.view.tagColor" :bordered="false">
-            {{ item.view.tag }}
-          </a-tag>
-          <span class="ev-detail">{{ item.view.detail }}</span>
+          <span class="tl-ring" :class="item.view.tagColor" />
           <span class="ev-time mono">{{ formatClock(item.at) }}</span>
+          <span class="ev-detail">{{ item.view.detail }}</span>
         </li>
       </ul>
 
@@ -65,75 +60,109 @@ const visibleEvents = computed(() => {
 </script>
 
 <style scoped lang="less">
-@text: rgba(0, 0, 0, 0.88);
-@muted: rgba(0, 0, 0, 0.45);
-@mono: ui-monospace, 'Cascadia Mono', Consolas, SFMono-Regular, Menlo, monospace;
-
 .section {
-  padding: 12px 16px 16px;
+  padding: 14px 20px 24px;
 }
 
 .section-title {
   display: flex;
+  gap: 8px;
   align-items: center;
-  justify-content: space-between;
-  min-height: 22px;
-  margin-bottom: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: @muted;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #262626;
 
-  .count {
-    font-weight: 400;
+  &::before {
+    flex: none;
+    width: 3px;
+    height: 13px;
+    content: '';
+    background: #1677ff;
+    border-radius: 2px;
+  }
+
+  &::after {
+    flex: 1;
+    height: 1px;
+    content: '';
+    background: #f0f0f0;
   }
 }
 
 .empty {
-  font-size: 12px;
-  color: @muted;
+  font-size: 12.5px;
+  color: var(--tp-muted);
 }
 
-.event-list {
+.timeline {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 
+  &::before {
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    left: 3.5px;
+    width: 1px;
+    content: '';
+    background: #f0f0f0;
+  }
+
   li {
+    position: relative;
     display: flex;
     gap: 8px;
     align-items: center;
-    font-size: 12px;
+    font-size: 12.5px;
+    line-height: 1.4;
   }
 
-  .ev-tag {
+  .tl-ring {
+    z-index: 1;
     flex: none;
-    margin: 0;
-    font-size: 11px;
-    line-height: 18px;
-  }
+    width: 8px;
+    height: 8px;
+    background: #fff;
+    border: 2px solid #bfbfbf;
+    border-radius: 50%;
 
-  .ev-detail {
-    overflow: hidden;
-    color: @text;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    &.success {
+      border-color: #52c41a;
+    }
+
+    &.warning {
+      border-color: #faad14;
+    }
+
+    &.error {
+      border-color: #ff4d4f;
+    }
   }
 
   .ev-time {
     flex: none;
-    margin-left: auto;
-    font-size: 11px;
-    color: @muted;
+    font-size: 12px;
+    color: var(--tp-muted);
+  }
+
+  .ev-detail {
+    overflow: hidden;
+    color: var(--tp-text-body);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
 .toggle-btn {
   display: block;
   width: 100%;
-  margin-top: 8px;
+  margin-top: 12px;
   padding: 4px 0;
   font-size: 12px;
   color: #1677ff;
@@ -143,11 +172,11 @@ const visibleEvents = computed(() => {
   border-radius: 4px;
 
   &:hover {
-    background: rgba(22, 119, 255, 0.06);
+    background: #f0f7ff;
   }
 }
 
 .mono {
-  font-family: @mono;
+  font-family: var(--tp-mono);
 }
 </style>

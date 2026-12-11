@@ -1,20 +1,16 @@
 <template>
   <aside class="device-list">
     <div class="head">
-      <span class="title">设备列表</span>
-      <div class="head-stats">
-        <span v-if="alarmCount > 0" class="alarm-pill mono">{{ alarmCount }} 告警</span>
-        <span class="online-count mono">{{ onlineCount }}/{{ totalCount }}</span>
-      </div>
+      <span class="title">设备</span>
+      <span class="count-box mono">{{ totalCount }}</span>
     </div>
 
     <div v-if="linkInterrupted" class="link-warn">通讯中断，数据暂未更新</div>
 
     <div class="body">
       <section v-for="section in sections" :key="section.key" class="group">
-        <div class="group-title" :class="section.key">
-          <span>{{ section.label }}</span>
-          <span class="group-count mono">{{ section.items.length }}</span>
+        <div class="group-title">
+          {{ section.label }} · {{ section.items.length }}
         </div>
         <div class="group-items">
           <DeviceListItem
@@ -52,10 +48,6 @@ const selectStore = useSelectIDStore()
 const connectionStore = useConnectionStore()
 
 const totalCount = DEVICE_LIST.length
-const alarmCount = computed(() => devicesStore.groups.alarm.length)
-const onlineCount = computed(
-  () => devicesStore.groups.alarm.length + devicesStore.groups.online.length,
-)
 
 const linkInterrupted = computed(
   () => connectionStore.status === 'reconnecting' || connectionStore.status === 'disconnected',
@@ -72,27 +64,23 @@ const sections = computed<GroupSection[]>(() => {
 })
 
 function onSelect(id: DeviceId) {
-  selectStore.setSelectedID(selectStore.selectedID === id ? null : id)
+  if (selectStore.selectedID === id) return
+  selectStore.setSelectedID(id)
 }
 </script>
 
 <style scoped lang="less">
-@border: rgba(5, 5, 5, 0.06);
-@text: rgba(0, 0, 0, 0.88);
-@muted: rgba(0, 0, 0, 0.45);
-@mono: ui-monospace, 'Cascadia Mono', Consolas, SFMono-Regular, Menlo, monospace;
-
 .device-list {
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 232px;
+  width: 236px;
   height: 100%;
   overflow: hidden;
   font-size: 13px;
-  color: @text;
+  color: var(--tp-text);
   background: #fff;
-  border-right: 1px solid @border;
+  border-right: 1px solid var(--tp-border);
 
   .head {
     display: flex;
@@ -101,42 +89,35 @@ function onSelect(id: DeviceId) {
     justify-content: space-between;
     box-sizing: border-box;
     height: 48px;
-    padding: 0 14px;
-    border-bottom: 1px solid @border;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--tp-border);
 
     .title {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 600;
+      color: #111827;
     }
 
-    .head-stats {
-      display: flex;
-      gap: 6px;
+    .count-box {
+      display: inline-flex;
       align-items: center;
-    }
-
-    .alarm-pill {
+      justify-content: center;
+      min-width: 22px;
+      height: 22px;
       padding: 0 6px;
-      font-size: 11px;
-      font-weight: 600;
-      line-height: 18px;
-      color: #cf1322;
-      background: #fff1f0;
-      border: 1px solid #ffa39e;
-      border-radius: 10px;
-    }
-
-    .online-count {
       font-size: 12px;
-      color: @muted;
+      color: #595959;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 5px;
     }
   }
 
   .link-warn {
     flex: none;
-    padding: 6px 14px;
+    padding: 6px 16px;
     font-size: 12px;
-    color: #ad6800;
+    color: #d48806;
     background: #fffbe6;
     border-bottom: 1px solid #ffe58f;
   }
@@ -144,40 +125,28 @@ function onSelect(id: DeviceId) {
   .body {
     flex: 1;
     min-height: 0;
-    padding: 10px 8px;
-    overflow: auto;
+    padding: 4px 8px 12px;
+    overflow-y: auto;
   }
 
   .group + .group {
-    margin-top: 12px;
+    margin-top: 8px;
   }
 
   .group-title {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 6px 4px;
-    font-size: 11px;
-    font-weight: 600;
-    color: @muted;
-
-    &.alarm {
-      color: #cf1322;
-    }
-
-    &.online {
-      color: #389e0d;
-    }
+    padding: 10px 10px 6px;
+    font-size: 12px;
+    color: var(--tp-muted);
   }
 
   .group-items {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
   }
 
   .mono {
-    font-family: @mono;
+    font-family: var(--tp-mono);
   }
 }
 </style>

@@ -1,38 +1,51 @@
 <template>
   <section class="section">
     <div class="section-title">阈值规则</div>
-    <ul class="rules">
+    <ul class="lines">
       <li v-for="rule in allRules" :key="`${rule.label}-${rule.text}`">
-        <a-tag class="rule-tag" :color="ruleColor(rule.label)" :bordered="false">
-          {{ rule.label }}
-        </a-tag>
-        <span class="rule-text">{{ rule.text }}</span>
+        <span class="rule-label">{{ rule.label }}：</span>
+        <span class="line-val">{{ rule.text }}</span>
       </li>
     </ul>
   </section>
 
   <section class="section">
-    <div class="section-title">数据来源</div>
-    <dl class="kv">
-      <dt>传感器</dt>
-      <dd>{{ info.source.sensor }}</dd>
-      <dt>采集节点</dt>
-      <dd class="mono" :class="{ muted: !info.source.node }">{{ info.source.node ?? '—' }}</dd>
-      <dt>上报频率</dt>
-      <dd class="mono">{{ formatRate(info.source.rateHz) }}</dd>
-      <dt>所属网关</dt>
-      <dd class="mono" :class="{ muted: !state.gatewayId }">{{ state.gatewayId ?? '—' }}</dd>
-      <dt>3D 绑定</dt>
-      <dd class="mono" :class="{ muted: !info.binding }">
-        {{ info.binding ? info.binding.root : '仅页面展示' }}
-      </dd>
-    </dl>
+    <div class="section-title">数据源</div>
+    <ul class="lines">
+      <li>
+        <span class="src-label">传感器：</span>
+        <span class="line-val">{{ info.source.sensor }}</span>
+      </li>
+      <li>
+        <span class="src-label">采集节点：</span>
+        <span class="line-val mono">{{ info.source.node ?? '—' }}</span>
+      </li>
+      <li>
+        <span class="src-label">上报频率：</span>
+        <span class="line-val mono">{{ formatRate(info.source.rateHz) }}</span>
+      </li>
+      <li>
+        <span class="src-label">最后更新：</span>
+        <span class="line-val mono">{{ state.lastSeen ? formatClock(state.lastSeen) : '—' }}</span>
+      </li>
+      <li>
+        <span class="src-label">所属网关：</span>
+        <span class="line-val mono">{{ state.gatewayId ?? '—' }}</span>
+      </li>
+      <li>
+        <span class="src-label">3D 绑定：</span>
+        <span class="line-val mono">
+          {{ info.binding ? `${info.binding.root} / ${info.binding.lamp}` : '仅页面展示' }}
+        </span>
+      </li>
+    </ul>
   </section>
 </template>
 
 <script setup lang="ts">
 import { OFFLINE_RULE, type DeviceInfo } from '@/domain/rules'
 import type { DeviceState } from '@/stores/devices'
+import { formatClock } from '@/utils/format'
 import { formatRate } from '../deviceView'
 
 const props = defineProps<{
@@ -41,88 +54,64 @@ const props = defineProps<{
 }>()
 
 const allRules = computed(() => [...props.info.rules, OFFLINE_RULE])
-
-function ruleColor(label: string): string {
-  if (label.includes('告警')) return 'error'
-  if (label.includes('预警')) return 'warning'
-  if (label.includes('恢复')) return 'success'
-  return 'default'
-}
 </script>
 
 <style scoped lang="less">
-@border: rgba(5, 5, 5, 0.06);
-@text: rgba(0, 0, 0, 0.88);
-@muted: rgba(0, 0, 0, 0.45);
-@mono: ui-monospace, 'Cascadia Mono', Consolas, SFMono-Regular, Menlo, monospace;
-
 .section {
-  padding: 12px 16px;
-  border-bottom: 1px solid @border;
+  padding: 14px 20px;
 }
 
 .section-title {
   display: flex;
+  gap: 8px;
   align-items: center;
-  min-height: 22px;
-  margin-bottom: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: @muted;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #262626;
+
+  &::before {
+    flex: none;
+    width: 3px;
+    height: 13px;
+    content: '';
+    background: #1677ff;
+    border-radius: 2px;
+  }
+
+  &::after {
+    flex: 1;
+    height: 1px;
+    content: '';
+    background: #f0f0f0;
+  }
 }
 
-.rules {
+.lines {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
+  font-size: 13px;
+  line-height: 1.55;
 
   li {
-    display: flex;
-    gap: 8px;
-    align-items: flex-start;
-    font-size: 12px;
-    line-height: 20px;
-  }
-
-  .rule-tag {
-    flex: none;
-    margin: 0;
-    font-size: 11px;
-    line-height: 18px;
-  }
-
-  .rule-text {
-    color: @text;
     overflow-wrap: anywhere;
   }
-}
 
-.kv {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: 6px 10px;
-  margin: 0;
-  font-size: 12px;
-
-  dt {
-    color: @muted;
+  .rule-label,
+  .src-label {
+    color: var(--tp-muted);
   }
 
-  dd {
-    margin: 0;
-    color: @text;
-    overflow-wrap: anywhere;
+  .line-val {
+    color: var(--tp-text-body);
   }
 }
 
 .mono {
-  font-family: @mono;
-}
-
-.muted {
-  color: @muted;
+  font-family: var(--tp-mono);
 }
 </style>

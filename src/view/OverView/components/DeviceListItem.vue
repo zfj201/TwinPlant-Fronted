@@ -2,28 +2,16 @@
   <button
     type="button"
     class="device-item"
-    :class="[meta.tone, { selected }]"
+    :class="{ selected, offline: !state.online }"
     @click="emit('select', state.id)"
   >
-    <div class="row-top">
-      <span
-        class="lamp-dot"
-        :class="{ blink: meta.blink, offline: !state.online }"
-        :style="{ backgroundColor: meta.dotColor }"
-      />
-      <span class="name">{{ nameParts.title }}</span>
-      <span class="reading mono" :class="meta.tone">{{ reading }}</span>
-    </div>
-
-    <div class="row-bottom">
-      <span class="subtitle">{{ nameParts.subtitle || state.id }}</span>
-      <span class="meta-right">
-        <span v-if="!state.online" class="offline-text">离线</span>
-        <span v-else-if="state.level === 'alarm'" class="level-tag alarm">告警</span>
-        <span v-else-if="state.level === 'warn'" class="level-tag warn">预警</span>
-        <span v-else class="device-id mono">{{ state.id }}</span>
-      </span>
-    </div>
+    <span
+      class="lamp-dot"
+      :class="{ blink: meta.blink }"
+      :style="{ backgroundColor: dotColor }"
+    />
+    <span class="name">{{ info.name }}</span>
+    <span class="reading mono" :class="meta.tone">{{ reading }}</span>
   </button>
 </template>
 
@@ -31,7 +19,7 @@
 import { deviceInfo } from '@/domain/rules'
 import type { DeviceId } from '@/services/mqtt/type'
 import type { DeviceState } from '@/stores/devices'
-import { splitDeviceName, statusMetaOf, summaryTextOf } from '../deviceView'
+import { statusMetaOf, summaryTextOf } from '../deviceView'
 
 const props = defineProps<{
   state: Readonly<DeviceState>
@@ -43,81 +31,67 @@ const emit = defineEmits<{
 }>()
 
 const info = computed(() => deviceInfo(props.state.id))
-const nameParts = computed(() => splitDeviceName(info.value.name))
 const meta = computed(() => statusMetaOf(props.state))
 const reading = computed(() => summaryTextOf(props.state))
+
+// 参考稿柔和标准色圆点
+const dotColor = computed(() => {
+  if (!props.state.online) return '#bfbfbf'
+  if (props.state.level === 'alarm') return '#ff4d4f'
+  if (props.state.level === 'warn') return '#faad14'
+  return '#52c41a'
+})
 </script>
 
 <style scoped lang="less">
-@text: rgba(0, 0, 0, 0.88);
-@muted: rgba(0, 0, 0, 0.45);
-@mono: ui-monospace, 'Cascadia Mono', Consolas, SFMono-Regular, Menlo, monospace;
-
 .device-item {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  gap: 8px;
+  align-items: center;
   width: 100%;
-  padding: 8px 10px;
+  height: 36px;
+  padding: 0 10px;
   text-align: left;
   cursor: pointer;
   background: transparent;
-  border: 1px solid transparent;
+  border: none;
   border-radius: 6px;
-  transition: background 0.15s, border-color 0.15s;
+  transition: background 0.15s ease;
 
   &:hover {
-    background: rgba(0, 0, 0, 0.03);
+    background: #f5f5f5;
   }
 
   &.selected {
     background: #e6f4ff;
-    border-color: #91caff;
-  }
 
-  &.alarm:not(.selected) {
-    background: #fff2f0;
-    border-color: #ffccc7;
-
-    &:hover {
-      background: #ffebe8;
+    .name {
+      font-weight: 500;
+      color: #111827;
     }
   }
 
   &.offline {
-    .name,
-    .reading {
-      color: @muted;
+    .name {
+      color: #8c8c8c;
     }
-  }
-
-  .row-top {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    min-width: 0;
   }
 
   .lamp-dot {
     flex: none;
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
 
     &.blink {
-      animation: lamp-blink 0.5s steps(2, start) infinite;
-    }
-
-    &.offline {
-      opacity: 0.7;
+      animation: lamp-blink 0.55s steps(2, start) infinite;
     }
   }
 
   .name {
     overflow: hidden;
     font-size: 13px;
-    font-weight: 500;
-    color: @text;
+    color: var(--tp-text);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -125,64 +99,29 @@ const reading = computed(() => summaryTextOf(props.state))
   .reading {
     flex: none;
     margin-left: auto;
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 12.5px;
     font-variant-numeric: tabular-nums;
-    color: @text;
+    color: var(--tp-muted);
 
-    &.alarm {
-      color: #cf1322;
+    &.normal {
+      color: #389e0d;
     }
 
     &.warn {
       color: #d48806;
     }
-  }
-
-  .row-bottom {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    padding-left: 14px;
-    font-size: 11px;
-    color: @muted;
-  }
-
-  .subtitle {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .meta-right {
-    flex: none;
-    margin-left: auto;
-  }
-
-  .offline-text {
-    color: @muted;
-  }
-
-  .device-id {
-    font-size: 11px;
-    color: rgba(0, 0, 0, 0.35);
-  }
-
-  .level-tag {
-    font-size: 11px;
-    font-weight: 500;
 
     &.alarm {
       color: #cf1322;
     }
 
-    &.warn {
-      color: #d48806;
+    &.offline {
+      color: #8c8c8c;
     }
   }
 
   .mono {
-    font-family: @mono;
+    font-family: var(--tp-mono);
   }
 }
 
