@@ -44,8 +44,34 @@ const SYSTEM_PROMPT = `你是资深前端 Code Reviewer，请完全从本次 dif
    - **改进建议**（可选，最多 3 条）：简短、可落地的优化点。
    - **验证建议**：基于代码改动列出 1~3 个最值得重点测试的交互或边界场景。`;
 
+export function sanitizeSecretText(input, secrets = []) {
+  let out = String(input ?? '');
+  for (const secret of secrets) {
+    if (!secret || secret.length < 6) continue;
+    out = out.split(secret).join('[REDACTED]');
+    const encoded = encodeURIComponent(secret);
+    if (encoded !== secret) {
+      out = out.split(encoded).join('[REDACTED]');
+    }
+  }
+  return out
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, 'Bearer [REDACTED]')
+    .replace(/\bsk-[A-Za-z0-9_-]{10,}\b/g, 'sk-[REDACTED]')
+    .replace(/\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{10,}\b/g, '[REDACTED_GH_TOKEN]')
+    .replace(/("(?:api[_-]?key|token|authorization|secret|password)"\s*:\s*")([^"]+)(")/gi, '$1[REDACTED]$3');
+}
+
 export function resolveChatCompletionsUrl(rawBaseUrl) {
   const trimmed = rawBaseUrl.trim().replace(/\/+$/, '');
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error('AI_BASE_URL 不是合法的 URL。');
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error('AI_BASE_URL 必须使用 https:// 协议，拒绝通过明文 HTTP 发送 API Key。');
+  }
   if (/\/chat\/completions$/i.test(trimmed)) {
     return trimmed;
   }
@@ -150,7 +176,8 @@ async function githubRequest(path, { method = 'GET', body, token } = {}) {
 
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(`GitHub API ${method} ${path} failed (${res.status}): ${text.slice(0, 300)}`);
+    const safeText = sanitizeSecretText(text.slice(0, 300), [token]);
+    throw new Error(`GitHub API ${method} ${path} failed (${res.status}): ${safeText}`);
   }
   return res.status === 204 ? null : res.json();
 }
@@ -203,19 +230,22 @@ async function callAiRelay({ baseUrl, apiKey, model, userPrompt }) {
 
   const rawText = await res.text();
   if (!res.ok) {
-    throw new Error(`AI relay returned HTTP ${res.status}: ${rawText.slice(0, 400)}`);
+    const safeText = sanitizeSecretText(rawText.slice(0, 400), [apiKey]);
+    throw new Error(`AI relay returned HTTP ${res.status}: ${safeText}`);
   }
 
   let data;
   try {
     data = JSON.parse(rawText);
   } catch {
-    throw new Error(`AI relay returned non-JSON response: ${rawText.slice(0, 200)}`);
+    const safeText = sanitizeSecretText(rawText.slice(0, 200), [apiKey]);
+    throw new Error(`AI relay returned non-JSON response: ${safeText}`);
   }
 
   const content = data?.choices?.[0]?.message?.content?.trim();
   if (!content) {
-    throw new Error(`AI relay returned empty review content: ${rawText.slice(0, 300)}`);
+    const safeText = sanitizeSecretText(rawText.slice(0, 300), [apiKey]);
+    throw new Error(`AI relay returned empty review content: ${safeText}`);
   }
 
   return {
@@ -295,7 +325,20 @@ async function runDryCheck() {
   ];
 
   const payload = buildDiffPayload(sampleFiles);
+  let httpRejected = false;
+  try {
+    resolveChatCompletionsUrl('http://relay.example.com/v1');
+  } catch {
+    httpRejected = true;
+  }
+  const redactedSample = sanitizeSecretText(
+    'Invalid key sk-test1234567890abcdef and Bearer secret_token_xyz123 with {"api_key":"my-raw-key"}',
+    ['my-raw-key']
+  );
+
   console.log('Dry-run OK:');
+  console.log('- HTTPS enforced (http rejected):', httpRejected);
+  console.log('- Secret redaction:', redactedSample);
   console.log('- URL normalization:', {
     bare: resolveChatCompletionsUrl('https://relay.example.com'),
     v1: resolveChatCompletionsUrl('https://relay.example.com/v1/'),
@@ -405,11 +448,16 @@ async function main() {
     );
   } catch (err) {
     // Graceful degradation: never fail CI or overwrite an existing good review comment
-    console.log(`::warning::AI Review 执行失败（不影响合并）: ${err.message}`);
-    await writeStepSummary(`### AI Review 未完成（非阻塞）\n\n原因：\`${err.message}\``);
+    const safeMsg = sanitizeSecretText(err?.message || String(err), [apiKey, token]);
+    console.log(`::warning::AI Review 执行失败（不影响合并）: ${safeMsg}`);
+    await writeStepSummary(`### AI Review 未完成（非阻塞）\n\n原因：\`${safeMsg}\``);
   }
 }
 
 main().catch((err) => {
-  console.log(`::warning::AI Review 出现未预期异常（不影响合并）: ${err.message}`);
+  const safeMsg = sanitizeSecretText(err?.message || String(err), [
+    process.env.AI_API_KEY,
+    process.env.GITHUB_TOKEN,
+  ]);
+  console.log(`::warning::AI Review 出现未预期异常（不影响合并）: ${safeMsg}`);
 });
