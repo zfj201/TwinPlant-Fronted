@@ -1,17 +1,16 @@
 export const MQTT_CONFIG = {
-  // 自建 Mosquitto Broker（可通过 .env.local 中的 VITE_MQTT_* 覆盖）
-  host: (import.meta.env.VITE_MQTT_HOST as string | undefined) || "82.157.194.233",
+  // 自建 Mosquitto Broker（经由 Nginx 443 反代 /mqtt，可通过 .env.local 中的 VITE_MQTT_* 覆盖）
+  host: (import.meta.env.VITE_MQTT_HOST as string | undefined) || "twinplant.torchgis.com",
 
-  // MQTT TCP 端口 1883 不能直接给浏览器使用
-  // 这里使用 WebSocket 监听端口
-  port: Number(import.meta.env.VITE_MQTT_PORT || 8083),
+  // 走 HTTPS/WSS 标准 443 端口，由 Nginx 反向代理转发到本机 Mosquitto 8083
+  port: Number(import.meta.env.VITE_MQTT_PORT || 443),
   path: (import.meta.env.VITE_MQTT_PATH as string | undefined) || "/mqtt",
 
   // 账号密码放在 git 忽略的 .env.local 中，避免明文提交到仓库
   username: (import.meta.env.VITE_MQTT_USERNAME as string | undefined) ?? "",
   password: (import.meta.env.VITE_MQTT_PASSWORD as string | undefined) ?? "",
 
-  protocol: ((import.meta.env.VITE_MQTT_PROTOCOL as string | undefined) || "ws") as "ws" | "wss",
+  protocol: ((import.meta.env.VITE_MQTT_PROTOCOL as string | undefined) || "wss") as "ws" | "wss",
 
   // MQTT Keep Alive
   keepalive: 5,
