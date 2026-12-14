@@ -61,6 +61,7 @@ jobs:
           missing=()
           [ -z "${DEPLOY_HOST}" ] && missing+=("DEPLOY_HOST")
           [ -z "${DEPLOY_SSH_KEY}" ] && missing+=("Secrets: DEPLOY_SSH_KEY")
+          [ -z "${DEPLOY_KNOWN_HOSTS}" ] && missing+=("DEPLOY_KNOWN_HOSTS")
           if [ "${#missing[@]}" -gt 0 ]; then
             echo "::error::缺少部署配置：${missing[*]}"
             exit 1
@@ -82,22 +83,13 @@ jobs:
           printf '%s\n' "${DEPLOY_SSH_KEY}" > "${KEY_FILE}"
           chmod 600 "${KEY_FILE}"
 
-          if [ -n "${DEPLOY_KNOWN_HOSTS}" ]; then
-            printf '%s\n' "${DEPLOY_KNOWN_HOSTS}" > "${KNOWN_HOSTS_FILE}"
-            chmod 600 "${KNOWN_HOSTS_FILE}"
-            STRICT_OPT="yes"
-          else
-            : > "${KNOWN_HOSTS_FILE}"
-            chmod 600 "${KNOWN_HOSTS_FILE}"
-            STRICT_OPT="accept-new"
-            echo "::warning::未配置 DEPLOY_KNOWN_HOSTS，本次使用 StrictHostKeyChecking=accept-new；建议配置主机公钥以防中间人攻击。"
-          fi
+          printf '%s\n' "${DEPLOY_KNOWN_HOSTS}" > "${KNOWN_HOSTS_FILE}"
+          chmod 600 "${KNOWN_HOSTS_FILE}"
 
           RELEASE_NAME="$(date -u +%Y%m%d-%H%M%S)-${GITHUB_SHA:0:7}"
           {
             echo "KEY_FILE=${KEY_FILE}"
             echo "KNOWN_HOSTS_FILE=${KNOWN_HOSTS_FILE}"
-            echo "STRICT_OPT=${STRICT_OPT}"
             echo "RELEASE_NAME=${RELEASE_NAME}"
             echo "CLEAN_DEPLOY_DIR=${DEPLOY_DIR%/}"
           } >> "${GITHUB_ENV}"
@@ -124,7 +116,7 @@ jobs:
             -o "ConnectTimeout=20"
             -o "ServerAliveInterval=15"
             -o "ServerAliveCountMax=3"
-            -o "StrictHostKeyChecking=${STRICT_OPT}"
+            -o "StrictHostKeyChecking=yes"
             -o "UserKnownHostsFile=${KNOWN_HOSTS_FILE}"
           )
 
@@ -132,14 +124,13 @@ jobs:
           ssh "${SSH_OPTS[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
             "mkdir -p '${RELEASE_DIR}'"
 
-          RSYNC_RSH="ssh -i ${KEY_FILE} -p ${DEPLOY_PORT} -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=${STRICT_OPT} -o UserKnownHostsFile=${KNOWN_HOSTS_FILE}"
+          RSYNC_RSH="ssh -i ${KEY_FILE} -p ${DEPLOY_PORT} -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${KNOWN_HOSTS_FILE}"
 
           upload_ok=false
           for attempt in 1 2 3; do
             echo "Uploading dist/ (attempt ${attempt}/3)..."
             if rsync -az --delete \
               --timeout=60 \
-              --contimeout=20 \
               --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r \
               -e "${RSYNC_RSH}" \
               dist/ "${DEPLOY_USER}@${DEPLOY_HOST}:${RELEASE_DIR}/"; then
@@ -166,16 +157,25 @@ jobs:
 
           test -f "${RELEASE_DIR}/index.html"
 
-          # 首次从普通目录切换为软链接时，自动备份旧 dist 目录
+          # 先建好并校验临时软链接，再执行切换
+          ln -sfn "${RELEASE_DIR}" "${DEPLOY_DIR}/dist.tmp"
+          test -L "${DEPLOY_DIR}/dist.tmp"
+
           if [ -d "${DEPLOY_DIR}/dist" ] && [ ! -L "${DEPLOY_DIR}/dist" ]; then
+            # 首次从普通目录迁移为软链接：备份旧目录，若替换失败自动恢复
             BACKUP_DIR="${DEPLOY_DIR}/releases/legacy-$(date -u +%Y%m%d-%H%M%S)"
             mv "${DEPLOY_DIR}/dist" "${BACKUP_DIR}"
+            if ! mv -Tf "${DEPLOY_DIR}/dist.tmp" "${DEPLOY_DIR}/dist"; then
+              mv "${BACKUP_DIR}" "${DEPLOY_DIR}/dist"
+              rm -f "${DEPLOY_DIR}/dist.tmp"
+              echo "::error::首次切换软链接失败，已自动恢复旧 dist 目录。"
+              exit 1
+            fi
             echo "Backed up legacy dist directory to: ${BACKUP_DIR}"
+          else
+            # 常规部署：POSIX 原子替换已有软链接，零切换窗口
+            mv -Tf "${DEPLOY_DIR}/dist.tmp" "${DEPLOY_DIR}/dist"
           fi
-
-          # POSIX 原子替换软链接，零切换窗口
-          ln -sfn "${RELEASE_DIR}" "${DEPLOY_DIR}/dist.tmp"
-          mv -Tf "${DEPLOY_DIR}/dist.tmp" "${DEPLOY_DIR}/dist"
 
           ACTIVE_TARGET="$(readlink -f "${DEPLOY_DIR}/dist")"
           echo "Active dist symlink -> ${ACTIVE_TARGET}"
