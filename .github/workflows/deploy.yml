@@ -1,0 +1,207 @@
+name: Deploy Production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy to Server
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check and build production bundle
+        env:
+          VITE_MQTT_HOST: ${{ secrets.VITE_MQTT_HOST || vars.VITE_MQTT_HOST }}
+          VITE_MQTT_PORT: ${{ secrets.VITE_MQTT_PORT || vars.VITE_MQTT_PORT }}
+          VITE_MQTT_PATH: ${{ secrets.VITE_MQTT_PATH || vars.VITE_MQTT_PATH }}
+          VITE_MQTT_PROTOCOL: ${{ secrets.VITE_MQTT_PROTOCOL || vars.VITE_MQTT_PROTOCOL }}
+          VITE_MQTT_USERNAME: ${{ secrets.VITE_MQTT_USERNAME || vars.VITE_MQTT_USERNAME }}
+          VITE_MQTT_PASSWORD: ${{ secrets.VITE_MQTT_PASSWORD || vars.VITE_MQTT_PASSWORD }}
+        run: |
+          if [ -z "${VITE_MQTT_USERNAME}" ] && [ -z "${VITE_MQTT_PASSWORD}" ]; then
+            echo "::notice::未配置 VITE_MQTT_USERNAME / VITE_MQTT_PASSWORD，将以匿名或默认空凭据打包。"
+          fi
+          npm run build
+          test -f dist/index.html
+
+      - name: Prepare SSH credentials
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST || vars.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || vars.DEPLOY_PORT || '22' }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER || vars.DEPLOY_USER || 'deploy' }}
+          DEPLOY_DIR: ${{ secrets.DEPLOY_DIR || vars.DEPLOY_DIR || '/www/wwwroot/twinplant-zfj' }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS || vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+
+          missing=()
+          [ -z "${DEPLOY_HOST}" ] && missing+=("DEPLOY_HOST")
+          [ -z "${DEPLOY_SSH_KEY}" ] && missing+=("Secrets: DEPLOY_SSH_KEY")
+          [ -z "${DEPLOY_KNOWN_HOSTS}" ] && missing+=("DEPLOY_KNOWN_HOSTS")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::缺少部署配置：${missing[*]}"
+            exit 1
+          fi
+
+          if ! [[ "${DEPLOY_PORT}" =~ ^[0-9]+$ ]]; then
+            echo "::error::DEPLOY_PORT 必须是数字端口。"
+            exit 1
+          fi
+
+          if ! [[ "${DEPLOY_DIR}" =~ ^/[a-zA-Z0-9._/-]+$ ]] || [ "${DEPLOY_DIR}" = "/" ]; then
+            echo "::error::DEPLOY_DIR 路径不合法：${DEPLOY_DIR}"
+            exit 1
+          fi
+
+          KEY_FILE="${RUNNER_TEMP}/deploy_key"
+          KNOWN_HOSTS_FILE="${RUNNER_TEMP}/known_hosts"
+
+          printf '%s\n' "${DEPLOY_SSH_KEY}" > "${KEY_FILE}"
+          chmod 600 "${KEY_FILE}"
+
+          printf '%s\n' "${DEPLOY_KNOWN_HOSTS}" > "${KNOWN_HOSTS_FILE}"
+          chmod 600 "${KNOWN_HOSTS_FILE}"
+
+          RELEASE_NAME="$(date -u +%Y%m%d-%H%M%S)-${GITHUB_SHA:0:7}"
+          {
+            echo "KEY_FILE=${KEY_FILE}"
+            echo "KNOWN_HOSTS_FILE=${KNOWN_HOSTS_FILE}"
+            echo "RELEASE_NAME=${RELEASE_NAME}"
+            echo "CLEAN_DEPLOY_DIR=${DEPLOY_DIR%/}"
+          } >> "${GITHUB_ENV}"
+
+      - name: Upload bundle and switch release atomically
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST || vars.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || vars.DEPLOY_PORT || '22' }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER || vars.DEPLOY_USER || 'deploy' }}
+          KEEP_RELEASES: ${{ vars.DEPLOY_KEEP_RELEASES || '5' }}
+        run: |
+          set -euo pipefail
+
+          if ! [[ "${KEEP_RELEASES}" =~ ^[0-9]+$ ]] || [ "${KEEP_RELEASES}" -lt 2 ]; then
+            KEEP_RELEASES=5
+          fi
+
+          DEPLOY_DIR="${CLEAN_DEPLOY_DIR}"
+          RELEASE_DIR="${DEPLOY_DIR}/releases/${RELEASE_NAME}"
+          SSH_OPTS=(
+            -i "${KEY_FILE}"
+            -p "${DEPLOY_PORT}"
+            -o "BatchMode=yes"
+            -o "ConnectTimeout=20"
+            -o "ServerAliveInterval=15"
+            -o "ServerAliveCountMax=3"
+            -o "StrictHostKeyChecking=yes"
+            -o "UserKnownHostsFile=${KNOWN_HOSTS_FILE}"
+          )
+
+          echo "Creating release directory: ${RELEASE_DIR}"
+          ssh "${SSH_OPTS[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "mkdir -p '${RELEASE_DIR}'"
+
+          RSYNC_RSH="ssh -i ${KEY_FILE} -p ${DEPLOY_PORT} -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${KNOWN_HOSTS_FILE}"
+
+          upload_ok=false
+          for attempt in 1 2 3; do
+            echo "Uploading dist/ (attempt ${attempt}/3)..."
+            if rsync -az --delete \
+              --timeout=60 \
+              --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r \
+              -e "${RSYNC_RSH}" \
+              dist/ "${DEPLOY_USER}@${DEPLOY_HOST}:${RELEASE_DIR}/"; then
+              upload_ok=true
+              break
+            fi
+            echo "::warning::rsync 第 ${attempt} 次传输失败，5 秒后重试..."
+            sleep 5
+          done
+
+          if [ "${upload_ok}" != "true" ]; then
+            echo "::error::连续 3 次 rsync 传输失败，放弃切换线上版本（旧版本不受影响）。"
+            ssh "${SSH_OPTS[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" "rm -rf '${RELEASE_DIR}'" || true
+            exit 1
+          fi
+
+          echo "Switching symlink atomically and pruning old releases..."
+          ssh "${SSH_OPTS[@]}" "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s -- \
+            "${DEPLOY_DIR}" "${RELEASE_DIR}" "${KEEP_RELEASES}" << 'EOF'
+          set -euo pipefail
+          DEPLOY_DIR="$1"
+          RELEASE_DIR="$2"
+          KEEP_RELEASES="$3"
+
+          test -f "${RELEASE_DIR}/index.html"
+
+          # 先建好并校验临时软链接，再执行切换
+          ln -sfn "${RELEASE_DIR}" "${DEPLOY_DIR}/dist.tmp"
+          test -L "${DEPLOY_DIR}/dist.tmp"
+
+          if [ -d "${DEPLOY_DIR}/dist" ] && [ ! -L "${DEPLOY_DIR}/dist" ]; then
+            # 首次从普通目录迁移为软链接：备份旧目录，若替换失败自动恢复
+            BACKUP_DIR="${DEPLOY_DIR}/releases/legacy-$(date -u +%Y%m%d-%H%M%S)"
+            mv "${DEPLOY_DIR}/dist" "${BACKUP_DIR}"
+            if ! mv -Tf "${DEPLOY_DIR}/dist.tmp" "${DEPLOY_DIR}/dist"; then
+              mv "${BACKUP_DIR}" "${DEPLOY_DIR}/dist"
+              rm -f "${DEPLOY_DIR}/dist.tmp"
+              echo "::error::首次切换软链接失败，已自动恢复旧 dist 目录。"
+              exit 1
+            fi
+            echo "Backed up legacy dist directory to: ${BACKUP_DIR}"
+          else
+            # 常规部署：POSIX 原子替换已有软链接，零切换窗口
+            mv -Tf "${DEPLOY_DIR}/dist.tmp" "${DEPLOY_DIR}/dist"
+          fi
+
+          ACTIVE_TARGET="$(readlink -f "${DEPLOY_DIR}/dist")"
+          echo "Active dist symlink -> ${ACTIVE_TARGET}"
+
+          # 仅保留最近 N 个版本，且永不删除当前正在指向的版本
+          cd "${DEPLOY_DIR}/releases"
+          TAIL_START=$((KEEP_RELEASES + 1))
+          ls -1dt */ 2>/dev/null | sed 's:/$::' | tail -n +"${TAIL_START}" | while IFS= read -r old; do
+            [ -z "${old}" ] && continue
+            OLD_PATH="${DEPLOY_DIR}/releases/${old}"
+            if [ "$(readlink -f "${OLD_PATH}")" != "${ACTIVE_TARGET}" ]; then
+              rm -rf "${OLD_PATH}"
+              echo "Pruned old release: ${old}"
+            fi
+          done
+          EOF
+
+          {
+            echo "### Production Deploy Succeeded"
+            echo ""
+            echo "- Commit: \`${GITHUB_SHA:0:7}\`"
+            echo "- Release: \`${RELEASE_NAME}\`"
+            echo "- Target: \`${DEPLOY_DIR}/dist -> ${RELEASE_DIR}\`"
+            echo "- Retained releases: latest \`${KEEP_RELEASES}\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Cleanup temporary SSH files
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/deploy_key" "${RUNNER_TEMP}/known_hosts"
