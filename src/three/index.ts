@@ -1,3 +1,4 @@
+import { DeviceState } from "@/stores/devices";
 import { Engine } from "./core/Engine";
 
 export function createTwinScene(container: HTMLElement, modelUrl: string)
@@ -9,5 +10,6 @@ export function createTwinScene(container: HTMLElement, modelUrl: string)
     return {
         dispose: () => engine.dispose(),
         ready,
+        applyDeviceState: (state: Readonly<DeviceState>) => engine.applyDeviceState(state),
     };
 }

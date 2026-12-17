@@ -79,6 +79,7 @@ export const useDevicesStore = defineStore('devices', () => {
       src: msg.src,
       gatewayId: msg.gatewayId,
     })
+    notify(currentState[msg.deviceId])
 
     const cameOnline = !old.online
     const levelChanged = level !== old.level
@@ -113,6 +114,7 @@ export const useDevicesStore = defineStore('devices', () => {
       const s = currentState[id]
       if (!s.online) continue
       currentState[id] = Object.freeze({ ...s, online: false })
+      notify(currentState[id])
       // TODO events：记一条离线，时间用 at
       offlineEvents.push({
         kind: 'device',
@@ -128,6 +130,26 @@ export const useDevicesStore = defineStore('devices', () => {
     if (offlineEvents.length > 0) eventsStore.add(...offlineEvents)
   }
 
+  type StateListener = (state: Readonly<DeviceState>) => void
+  const listeners = new Set<StateListener>()
+
+  function notify(state: Readonly<DeviceState>) {
+    for (const fn of listeners) fn(state)
+  }
+
+  /**
+   * 订阅设备实时状态（不经过 250ms UI 节流）。
+   * 订阅时会立刻把当前全部设备的快照推一遍，返回取消订阅函数。
+   */
+  function subscribeRaw(fn: StateListener): () => void {
+    listeners.add(fn)
+    for (const state of Object.values(currentState)) {
+      fn(state)
+    }
+    return () => {
+      listeners.delete(fn)
+    }
+  }
   // ---------- 派生 ----------
 
   // 离线、在线、告警分组。每次 devices.value 变化时重新计算
@@ -144,5 +166,5 @@ export const useDevicesStore = defineStore('devices', () => {
     return { alarm, online, offline }
   })
 
-  return { devices, groups, applyData, markOffline }
+  return { devices, groups, applyData, markOffline, subscribeRaw }
 })

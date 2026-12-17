@@ -14,6 +14,7 @@
 <script setup lang="ts">
 import { createTwinScene } from "@/three";
 import modelUrl from "@/assets/model/twinplant_factory.glb?url";
+import { useDevicesStore } from "@/stores/devices";
 
 const el = ref<HTMLElement>();
 let handle: ReturnType<typeof createTwinScene> | null = null;
@@ -21,10 +22,17 @@ let handle: ReturnType<typeof createTwinScene> | null = null;
 const loading = ref(true);
 const error = ref('');
 let unmounted = false;
+
+const devicesStore = useDevicesStore();
+let unsubscribe: (() => void) | null = null;
 onMounted(async () => {
   try {
     if (!el.value) return;
     handle = createTwinScene(el.value, modelUrl);
+    // 不必等 await handle.ready！先订阅，加载期间的数据会被 DeviceRegistry 缓存
+    unsubscribe = devicesStore.subscribeRaw((state) => {
+      handle?.applyDeviceState(state);
+    });
     await handle.ready;
     if (unmounted) return;
   } catch (e) {
@@ -40,6 +48,8 @@ onUnmounted(() => {
   unmounted = true;
   handle?.dispose();
   handle = null;
+  unsubscribe?.();
+  unsubscribe = null;
 });
 </script>
 
