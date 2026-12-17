@@ -7,6 +7,9 @@ import { CameraManager } from "../camera/CameraManager";
 import { viewFromBookmark } from "../camera/CameraBookmarks";
 import { setupLighting } from "../stage/Lighting";
 import type { TwinModule } from "./types";
+import { DeviceRegistry } from "../devices/DeviceRegistry";
+import { SceneIndex } from "../assets/SceneIndex";
+import { DeviceState } from "@/stores/devices";
 
 export class Engine {
   readonly context: EngineContext;
@@ -17,8 +20,11 @@ export class Engine {
   private observer: ResizeObserver;
   private modelRoot: Object3D | null = null;
   private disposed: boolean = false; // 是否已销毁
+  private deviceRegistry: DeviceRegistry;
+
   constructor(container: HTMLElement) {
     this.context = createContext(container);
+    this.deviceRegistry = new DeviceRegistry();
 
     const envDisposer = setupEnvironment(this.context);
     this.disposers.push(envDisposer);
@@ -27,6 +33,8 @@ export class Engine {
 
     // 有每帧或尺寸逻辑的模块:统一用 use() 注册
     this.use(this.cameraManager);
+
+    this.use(this.deviceRegistry);
 
     this.observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
@@ -49,11 +57,18 @@ export class Engine {
     }
     this.context.scene.add(root)
     this.modelRoot = root
+
+    const index = new SceneIndex(root);
+    this.deviceRegistry.bind(index);
     // const cam = root.getObjectByName('CAM_Overview')
     // if (cam) {
     //   const { position, target } = viewFromBookmark(cam)
     //   this.cameraManager.setView(position, target)
     // }
+  }
+
+  applyDeviceState(state: Readonly<DeviceState>) {
+    this.deviceRegistry.applyState(state);
   }
 
   start() {
