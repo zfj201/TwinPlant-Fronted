@@ -5,6 +5,7 @@ import type { SceneIndex } from "../assets/SceneIndex";
 import type { TwinModule } from "../core/types";
 import { LampController } from "./LampController";
 import { TankDriver } from "./drivers/TankDriver";
+import { ClimateDriver } from "./drivers/ClimateDriver";
 
 export interface DeviceDriver {
   readonly deviceId: DeviceId;
@@ -23,6 +24,7 @@ export class DeviceRegistry implements TwinModule {
   constructor() {
     // 以后每写完一个新 Driver，只需要在这里 register 一行
     this.register(new TankDriver());
+    this.register(new ClimateDriver());
   }
 
   private register(driver: DeviceDriver): void {
