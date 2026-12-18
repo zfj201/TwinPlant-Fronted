@@ -31,7 +31,7 @@ export class IncubatorDriver implements DeviceDriver {
   private handprintProgress = 0; // 1 = 刚出现最亮，0 = 完全淡出隐藏
   private bound = false;
 
-  bind(index: any): void {
+  bind(index: SceneIndex): void {
     this.gyro = index.require("ANIM_Incubator_Gyro");
     this.gyroRing = index.require("ANIM_Incubator_GyroRing");
     this.handprint = index.require("FX_Incubator_Handprint");
@@ -42,7 +42,7 @@ export class IncubatorDriver implements DeviceDriver {
     if (typeof this.gyroRing?.userData.rpmNormal === "number") {
       this.ringRpmNormal = this.gyroRing.userData.rpmNormal;
     }
-    if (typeof this.handprint?.userData.fadeSec === "number") {
+    if (typeof this.handprint?.userData.fadeSec === "number" && this.handprint.userData.fadeSec > 0) {
       this.fadeSec = this.handprint.userData.fadeSec;
     }
 
@@ -53,12 +53,14 @@ export class IncubatorDriver implements DeviceDriver {
       this.handprintMat = this.handprint.material;
       this.baseOpacity = this.handprintMat.opacity;
       this.baseEmissive = this.handprintMat.emissiveIntensity;
+      // 手印和玻璃罩紧贴，设置绘制顺序避免 Z Fighting
+      this.handprint.renderOrder = 2;
     }
 
     this.bound = true;
   }
 
-  onState(state: Readonly<any>): void {
+  onState(state: Readonly<DeviceState>): void {
     const touched = state.value !== null ? (state.value as IncubatorValue).touched : false;
 
     // 1. 只有在线且未被触摸时，陀螺才按正常转速运行；触摸或离线 → 目标转速归 0（惯性刹停）

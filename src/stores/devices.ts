@@ -134,7 +134,13 @@ export const useDevicesStore = defineStore('devices', () => {
   const listeners = new Set<StateListener>()
 
   function notify(state: Readonly<DeviceState>) {
-    for (const fn of listeners) fn(state)
+    for (const fn of listeners) {
+      try {
+        fn(state)
+      } catch (err) {
+        console.error('notify listener error', err)
+      }
+    }
   }
 
   /**

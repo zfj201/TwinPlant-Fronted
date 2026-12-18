@@ -78,5 +78,6 @@ export class DeviceRegistry implements TwinModule {
     }
     this.latestStates.clear();
     this.bound = false;
+    this.lamps.dispose();
   }
 }

@@ -9,7 +9,7 @@ import { setupLighting } from "../stage/Lighting";
 import type { TwinModule } from "./types";
 import { DeviceRegistry } from "../devices/DeviceRegistry";
 import { SceneIndex } from "../assets/SceneIndex";
-import { DeviceState } from "@/stores/devices";
+import type { DeviceState } from "@/stores/devices";
 
 export class Engine {
   readonly context: EngineContext;
