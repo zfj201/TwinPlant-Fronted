@@ -44,4 +44,11 @@ export class LampController {
       entry.material.emissiveIntensity = wave >= 0 ? cfg.intensity : 0.2;
     }
   }
+
+  dispose(): void {
+    for (const entry of this.entries.values()) {
+      entry.material.dispose();
+    }
+    this.entries.clear();
+  }
 }

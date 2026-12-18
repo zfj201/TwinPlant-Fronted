@@ -1,4 +1,4 @@
-import { DeviceState } from "@/stores/devices";
+import type { DeviceState } from "@/stores/devices";
 import { Engine } from "./core/Engine";
 
 export function createTwinScene(container: HTMLElement, modelUrl: string)

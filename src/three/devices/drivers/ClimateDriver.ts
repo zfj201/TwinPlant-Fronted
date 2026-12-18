@@ -57,7 +57,7 @@ export class ClimateDriver implements DeviceDriver {
     // 2. 顶部标题与在线状态
     ctx.fillStyle = "#8ba3c7";
     ctx.font = "bold 24px monospace";
-    ctx.fillText("环境监控", 28, 46);
+    ctx.fillText("环境监测", 28, 46);
 
     ctx.fillStyle = online ? "#22d36b" : "#7c8594";
     ctx.fillText(online ? "● ONLINE" : "● OFFLINE", w - 155, 46);

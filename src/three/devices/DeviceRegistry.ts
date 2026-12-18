@@ -6,6 +6,8 @@ import type { TwinModule } from "../core/types";
 import { LampController } from "./LampController";
 import { TankDriver } from "./drivers/TankDriver";
 import { ClimateDriver } from "./drivers/ClimateDriver";
+import { IncubatorDriver } from "./drivers/IncubatorDriver";
+import { FanDriver } from "./drivers/FanDriver";
 
 export interface DeviceDriver {
   readonly deviceId: DeviceId;
@@ -25,6 +27,8 @@ export class DeviceRegistry implements TwinModule {
     // 以后每写完一个新 Driver，只需要在这里 register 一行
     this.register(new TankDriver());
     this.register(new ClimateDriver());
+    this.register(new IncubatorDriver());
+    this.register(new FanDriver())
   }
 
   private register(driver: DeviceDriver): void {
@@ -76,5 +80,6 @@ export class DeviceRegistry implements TwinModule {
     }
     this.latestStates.clear();
     this.bound = false;
+    this.lamps.dispose();
   }
 }
