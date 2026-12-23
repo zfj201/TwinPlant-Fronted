@@ -8,6 +8,7 @@ import { TankDriver } from "./drivers/TankDriver";
 import { ClimateDriver } from "./drivers/ClimateDriver";
 import { IncubatorDriver } from "./drivers/IncubatorDriver";
 import { FanDriver } from "./drivers/FanDriver";
+import { HvCageDriver } from "./drivers/HvCageDriver";
 
 export interface DeviceDriver {
   readonly deviceId: DeviceId;
@@ -29,6 +30,7 @@ export class DeviceRegistry implements TwinModule {
     this.register(new ClimateDriver());
     this.register(new IncubatorDriver());
     this.register(new FanDriver())
+    this.register(new HvCageDriver())
   }
 
   private register(driver: DeviceDriver): void {

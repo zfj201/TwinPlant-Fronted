@@ -173,8 +173,14 @@ export class FanDriver implements DeviceDriver {
       if (hasFlow) {
         const speed = this.currentRpm / 600;
         this.airflowTex.offset.y = (this.airflowTex.offset.y + speed * dt) % 1;
+        this.airflowTex.offset.x = (this.airflowTex.offset.x + 0.3 * dt) % 1
         this.airflowMat.opacity = 0.45 * ratio;
       }
     }
+  }
+
+  dispose(): void {
+    this.airflowTex?.dispose();
+    this.airflowTex = null;
   }
 }
